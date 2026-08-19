@@ -83,6 +83,49 @@ Bu karar veriden çıkacak, şimdiden verilmeyecek.
 
 ---
 
+## Karıştırılan işaretler
+
+**Temel kural: işaretin ne OLDUĞUNU etiketle, sürücü için ne anlama geldiğini
+değil.**
+
+Modele öğrettiğimiz şey anlam değil görüntü. Görsel olarak tamamen farklı iki
+levhayı "ikisi de aynı şeyi söylüyor" diye tek etiket altına koyarsak
+sınıflandırıcıya çelişki öğretmiş oluruz — sonra da ayıramadığı için suçlarız.
+
+### Dur ve yol ver ayrı
+
+| İşaret | Şekil | Sınıf |
+|---|---|---|
+| Sekizgen, kırmızı zemin, beyaz "DUR" | sekizgen | `dur` |
+| Ters üçgen, beyaz zemin, kırmızı kenar | ters üçgen | `yol_ver` |
+
+İkisi de "öncelik ver" demek ama biri tam duruşu mecbur kılıyor, diğeri
+kılmıyor. Görüntüleri de tamamen farklı. Ayrı kalacaklar.
+
+### Ters üçgen kural, düz üçgen uyarı
+
+- **Ters üçgen** (tepesi aşağı) → `yol_ver`. Tanzim işareti, kural veriyor.
+- **Düz üçgen** (tepesi yukarı, kırmızı kenar) → uyarı işareti. İçindeki
+  sembole göre `yaya_gecidi_uyari`, `okul_gecidi`, `kasisli_yol`, `viraj`,
+  `isikli_isaret_uyari` ya da `diger_uyari`.
+
+Kavşak geometrisi çizili düz üçgenler (T, Y, yandan yol katılımı) `diger_uyari`.
+
+### Diğer sık karışanlar
+
+- **Park yasak** (kırmızı daire, tek çapraz çizgi) ile **duraklama ve park
+  yasak** (iki çapraz çizgi) farklı sınıflar.
+- **Girişi olmayan yol** (kırmızı daire, ortasında beyaz yatay çubuk) ile
+  **taşıt giremez** (tamamen kırmızı daire, içi boş) farklı. İlki `girisi_olmayan_yol`.
+- **Mavi daire = mecburi** (yapmak zorundasın), **kırmızı daire = yasak**.
+  Renk yönü belirliyor.
+- Hız sınırı levhalarının hepsi `hiz_siniri` — rakama göre ayırmıyoruz.
+
+Emin olamadığın bir levhada `diger` kullan ve bana sor; sınıf listesi sona
+ekleme yapılarak büyüyebilir.
+
+---
+
 ## Hedef
 
 İlk oturum için **40-50 kare**. O kadarı önyükleme modelini eğitmeye yeter;
