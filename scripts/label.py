@@ -167,7 +167,7 @@ class Labeller:
     def _status_bar(self, width: int) -> np.ndarray:
         done = sum(1 for p in self.images if p.with_suffix(".txt").exists())
         key = KEYS[self.class_id] if self.class_id < len(KEYS) else "[ ]"
-        bar = np.zeros((58, width, 3), np.uint8)
+        bar = np.zeros((72, width, 3), np.uint8)
 
         cv2.putText(
             bar, f"[{key}] {self.classes[self.class_id]}", (10, 22),
@@ -180,11 +180,21 @@ class Labeller:
             f"{self.images[self.index].name}",
             (10, 46), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1, cv2.LINE_AA,
         )
+        cv2.putText(
+            bar,
+            "0-9 sinif   [ ] sinif gez   z geri al   n/p kare   d isaret yok   "
+            "+/- zoom   oklar kaydir   q cik",
+            (10, 62), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (135, 135, 145), 1, cv2.LINE_AA,
+        )
         return bar
 
     # ---------- fare ----------
 
     def on_mouse(self, event: int, x: int, y: int, flags: int, param) -> None:
+        # Kenar paneli goruntunun disi; orada cizilen kutu kare sinirlarinin
+        # disina dusen koordinat uretirdi.
+        if x > VIEW_WIDTH:
+            return
         if event == cv2.EVENT_LBUTTONDOWN:
             self.drag_start = (x, y)
         elif event == cv2.EVENT_MOUSEMOVE:
@@ -281,9 +291,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--frames", type=Path, default=Path("data/frames"))
     parser.add_argument("--classes", type=Path, default=Path("data/classes.txt"))
     parser.add_argument("--start", type=int, default=0, help="Kacinci kareden basla")
+    parser.add_argument(
+        "--only-empty", action="store_true",
+        help="Yalnizca isaretsiz isaretlenmis kareleri gez - gozden gecirme icin",
+    )
     args = parser.parse_args(argv)
 
     images = sorted(args.frames.glob("*.jpg"))
+    if args.only_empty:
+        images = [
+            p for p in images
+            if p.with_suffix(".txt").exists()
+            and not p.with_suffix(".txt").read_text(encoding="utf-8").strip()
+        ]
     if not images:
         raise SystemExit(f"Kare bulunamadi: {args.frames}")
 
