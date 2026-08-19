@@ -8,6 +8,28 @@ etiketlenirse model çelişkili sinyal öğrenir ve metrikler yanıltıcı çık
 .venv\Scripts\python.exe scripts\label.py --start 40    # 41. kareden devam
 ```
 
+## Tuşlar
+
+| Tuş | İş |
+|---|---|
+| sol tık + sürükle | kutu çiz |
+| `0`-`9` | ilk on sınıfı doğrudan seç |
+| `[` `]` | sınıflar arasında gez (hepsi) |
+| `z` | son kutuyu geri al |
+| `+` `-` | yakınlaştır / uzaklaştır |
+| ok tuşları | kaydır |
+| `n` `p` | sonraki / önceki kare |
+| `d` | bu karede işaret yok, ilerle |
+| `q` | kaydet ve çık |
+
+Seçili sınıf sağdaki panelde yeşil vurgulu. **Sınıf tuşlarıyla komut tuşları
+ayrı**: `d` ve `n` yalnızca komut, sınıf değil.
+
+> İlk sürümde harfler de sınıf tuşuydu ve çakışıyordu — 13. sınıf `d`
+> (işaret yok), 23. sınıf `n` (sonraki kare). Yönlendirme tabelası seçmeye
+> çalışan her tuş basışı kareyi atlıyordu. İlk etiketleme oturumunda 10 üstü
+> hiçbir sınıfın kullanılamamasının sebebi buydu.
+
 ---
 
 ## Neyi etiketle

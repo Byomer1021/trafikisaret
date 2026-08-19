@@ -25,8 +25,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-#: Sinif secimi tus sirasi: once rakamlar, sonra harfler.
-KEYS = "0123456789abcdefghijklmnop"
+#: Dogrudan tusla secilebilen sinif sayisi. YALNIZCA RAKAMLAR.
+#: Ilk surumde harfler de sinif tusuydu ve komutlarla CAKISIYORDU: 13. sinif
+#: 'd' (isaret yok, ilerle), 23. sinif 'n' (sonraki kare). Yonlendirme
+#: tabelasi secmeye calisan her tus basisi kareyi atliyordu ve bu, ilk
+#: etiketleme oturumunda 10 ustu hicbir sinifin kullanilamamasina yol acti.
+#: Sinif tuslari ile komut tuslari artik ayri uzaylarda.
+KEYS = "0123456789"
 
 WINDOW = "etiketleme"
 
@@ -133,11 +138,35 @@ class Labeller:
         if self.drag_start:
             cv2.rectangle(view, self.drag_start, self.cursor, (0, 200, 255), 2)
 
+        panel = self._class_panel(view.shape[0])
+        view = np.hstack([view, panel])
         return np.vstack([view, self._status_bar(view.shape[1])])
+
+    def _class_panel(self, height: int) -> np.ndarray:
+        """Sinif listesi kenar paneli.
+
+        Terminal ciktisi kayboluyor ve 10 ustu siniflar artik dogrudan tusla
+        secilemiyor; hangi siniflar oldugunu ve nerede oldugunu ekranda gormek
+        sart.
+        """
+        panel = np.full((height, 250, 3), 24, np.uint8)
+        row = 22
+        for i, name in enumerate(self.classes):
+            if row > height - 8:
+                break
+            selected = i == self.class_id
+            key = KEYS[i] if i < len(KEYS) else " "
+            color = (60, 220, 60) if selected else (150, 150, 155)
+            if selected:
+                cv2.rectangle(panel, (2, row - 13), (248, row + 5), (40, 70, 40), -1)
+            cv2.putText(panel, f"{key} {name}"[:30], (8, row),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.42, color, 1, cv2.LINE_AA)
+            row += 19
+        return panel
 
     def _status_bar(self, width: int) -> np.ndarray:
         done = sum(1 for p in self.images if p.with_suffix(".txt").exists())
-        key = KEYS[self.class_id] if self.class_id < len(KEYS) else "?"
+        key = KEYS[self.class_id] if self.class_id < len(KEYS) else "[ ]"
         bar = np.zeros((58, width, 3), np.uint8)
 
         cv2.putText(
@@ -209,6 +238,10 @@ class Labeller:
                 self.zoom = max(1.0, self.zoom / 1.5)
             elif char in KEYS and KEYS.index(char) < len(self.classes):
                 self.class_id = KEYS.index(char)
+            elif char == "[":
+                self.class_id = (self.class_id - 1) % len(self.classes)
+            elif char == "]":
+                self.class_id = (self.class_id + 1) % len(self.classes)
             elif key in (81, 2):
                 self.offset[0] -= pan
             elif key in (83, 3):
