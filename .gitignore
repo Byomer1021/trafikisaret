@@ -1,0 +1,26 @@
+# Ham kareler depoya girmez: boyut (42 MB+) ve daha onemlisi mahremiyet -
+# goruntulerde plaka ve yuz var. Etiketler girer, gorseller girmez.
+data/frames/
+data/crops/
+*.jpg
+*.png
+*.mp4
+*.mkv
+
+# Model agirliklari
+*.pt
+*.onnx
+runs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
