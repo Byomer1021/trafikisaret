@@ -1,9 +1,10 @@
 # Ham kareler depoya girmez: boyut (42 MB+) ve daha onemlisi mahremiyet -
 # goruntulerde plaka ve yuz var. Etiketler girer, gorseller girmez.
-data/frames/
+data/frames/*.jpg
 data/crops/
-*.jpg
 *.png
+# ...ama ETIKETLER girer: emek onlar, ve gorselsiz de degerliler
+!data/frames/*.txt
 *.mp4
 *.mkv
 

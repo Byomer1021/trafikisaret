@@ -1,0 +1,29 @@
+# Baslangic sinif listesi - KESIN DEGIL.
+# Etiketleme bitince dagilima bakilip asgari ornek esigi (15) uygulanacak;
+# altinda kalanlar "diger"e dusecek ya da desteklenmedigi yazilacak.
+# Yeni sinif gerekirse sona eklenir; numaralar DEGISMEZ.
+dur
+yol_ver
+girisi_olmayan_yol
+park_yasak
+duraklama_park_yasak
+sola_donulmez
+saga_donulmez
+u_donusu_yasak
+hiz_siniri
+kamyon_giremez
+ileri_mecburi
+saga_mecburi
+sola_mecburi
+ada_etrafinda_donunuz
+yaya_gecidi_uyari
+okul_gecidi
+kasisli_yol
+viraj
+isikli_isaret_uyari
+diger_uyari
+otopark
+hastane
+durak
+yonlendirme
+diger

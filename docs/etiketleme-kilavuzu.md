@@ -1,0 +1,92 @@
+# Etiketleme Kılavuzu
+
+Bu kuralların amacı **tutarlılık**. Aynı işaret iki karede farklı kurallarla
+etiketlenirse model çelişkili sinyal öğrenir ve metrikler yanıltıcı çıkar.
+
+```bash
+.venv\Scripts\python.exe scripts\label.py
+.venv\Scripts\python.exe scripts\label.py --start 40    # 41. kareden devam
+```
+
+---
+
+## Neyi etiketle
+
+**Sadece trafik işaretleri.** Yani karayolu otoritesinin koyduğu, sürücüye
+kural veya bilgi veren levhalar: yasaklayıcı (kırmızı daire), uyarı (üçgen),
+mecburi (mavi daire), bilgi (mavi dikdörtgen), yönlendirme (yeşil/mavi tabela),
+dur, yol ver.
+
+**Etiketleme:**
+
+- Dükkân tabelası, bilbord, afiş, reklam panosu
+- Trafik ışığı (bu proje işaret tanıma; ışık ayrı bir problem)
+- Sokak adı levhaları
+- Park otomatı, bariyer, dubalar
+- Aracın kendi göstergeleri, cam çıkartmaları
+
+Bu ayrım projenin özü. İlk kare seçme denemesi tam da ticari tabelaları trafik
+işaretinden ayıramadığı için çöktü — modelin öğrenmesi gereken şey bu.
+
+---
+
+## Kutu nasıl çizilir
+
+**Sadece levha yüzeyi.** Direk, ayak, montaj aparatı kutuya girmez.
+
+**Sıkı çiz.** Levhanın dış kenarına değecek şekilde; etrafında boşluk bırakma.
+
+**Birden fazla levha üst üsteyse ayrı ayrı kutula.** Aynı direkte üç levha
+varsa üç kutu. Tek bir levhanın altındaki ek plaka (ör. "75 m") o levhaya
+dahil değil, ayrı kutu ya da atlanır.
+
+---
+
+## Ne zaman atla
+
+- **12 pikselden küçük** — araç zaten kabul etmiyor. Okunamayan işaret
+  sınıflandırılamaz ve eğitimi bozar.
+- **Yarısından fazlası kapalı** — ağaç, araç veya direk arkasında kalmışsa.
+- **Tanınamayacak kadar bulanık** — hareket bulanıklığı ya da yağmur damlası
+  yüzünden ne olduğu seçilemiyorsa.
+- **Kadrajın kenarında kesilmiş** — yarısı görüntü dışındaysa.
+
+Şüphedeysen **atla**. Yanlış etiket, eksik etiketten pahalıdır.
+
+---
+
+## İşaretsiz kareler
+
+Karede hiç trafik işareti yoksa **`d` tuşuna bas.** Bu boş bir `.txt` dosyası
+yazar ve o kare **negatif örnek** olur.
+
+Bu önemli: model ticari tabelayı trafik işaretinden ayırmayı tam da bu
+karelerden öğrenecek. Boş dosya, dosya olmamasından farklıdır — dosya yoksa
+kare işlenmemiş sayılır.
+
+---
+
+## Sınıf seçimi
+
+`data/classes.txt` başlangıç listesi, **kesin değil**. Kural:
+
+- Emin olduğun sınıfı seç.
+- Listede yoksa **`diger`** kullan, sonra listeye eklenir.
+- Hız sınırı levhalarının hepsi `hiz_siniri` — rakam ayrımı sonra yapılabilir,
+  şimdi sınıf sayısını şişirmenin anlamı yok.
+- **Sınıf numaraları asla değişmez.** Yeni sınıf sona eklenir; ortadan
+  çıkarılırsa bütün etiketler bozulur.
+
+Etiketleme bittiğinde dağılıma bakılıp **asgari 15 örnek** eşiği uygulanacak.
+Altında kalan sınıflar `diger`e düşecek ya da desteklenmediği açıkça yazılacak.
+Bu karar veriden çıkacak, şimdiden verilmeyecek.
+
+---
+
+## Hedef
+
+İlk oturum için **40-50 kare**. O kadarı önyükleme modelini eğitmeye yeter;
+sonraki partiler model ön-işaretleyeceği için belirgin hızlanır.
+
+Toplam bütçe ~5 saat, hedef 600-800 kutu. Kaç kutu çıktığını araç kapanışta
+raporluyor.
