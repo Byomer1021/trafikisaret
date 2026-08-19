@@ -33,3 +33,4 @@ data/dataset*/
 
 # Model onerileri: preannotate.py ciktisi. Etiket degil, tahmin.
 data/suggestions/
+data/crops_dataset/
