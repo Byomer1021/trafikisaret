@@ -23,30 +23,26 @@ etiketlenirse model çelişkili sinyal öğrenir ve metrikler yanıltıcı çık
 | ok tuşları | kaydır (yakınlaştırılmışken) |
 | `q` | kaydet ve çık |
 
-Sınıf listesi ekranın sağ şeridinde duruyor, seçili olan vurgulu. Ezberlemene
-gerek yok.
+Sınıf listesi ekranın sağ şeridinde duruyor, seçili olan yeşil vurgulu.
+Ezberlemene gerek yok. **Sınıf tuşlarıyla komut tuşları ayrı**: `d` ve `n`
+yalnızca komut, sınıf değil.
 
-## Tuşlar
-
-| Tuş | İş |
-|---|---|
-| sol tık + sürükle | kutu çiz |
-| `0`-`9` | ilk on sınıfı doğrudan seç |
-| `[` `]` | sınıflar arasında gez (hepsi) |
-| `z` | son kutuyu geri al |
-| `+` `-` | yakınlaştır / uzaklaştır |
-| ok tuşları | kaydır |
-| `n` `p` | sonraki / önceki kare |
-| `d` | bu karede işaret yok, ilerle |
-| `q` | kaydet ve çık |
-
-Seçili sınıf sağdaki panelde yeşil vurgulu. **Sınıf tuşlarıyla komut tuşları
-ayrı**: `d` ve `n` yalnızca komut, sınıf değil.
-
-> İlk sürümde harfler de sınıf tuşuydu ve çakışıyordu — 13. sınıf `d`
-> (işaret yok), 23. sınıf `n` (sonraki kare). Yönlendirme tabelası seçmeye
-> çalışan her tuş basışı kareyi atlıyordu. İlk etiketleme oturumunda 10 üstü
-> hiçbir sınıfın kullanılamamasının sebebi buydu.
+> Tuş haritası üç kez bozuldu, üçü de ayrı sebepten:
+>
+> 1. Başta harfler de sınıf tuşuydu ve çakışıyordu — 13. sınıf `d` (işaret yok),
+>    23. sınıf `n` (sonraki kare). Yönlendirme tabelası seçmeye çalışan her tuş
+>    basışı kareyi atlıyordu. İlk oturumda 10 üstü hiçbir sınıfın
+>    kullanılamamasının sebebi buydu.
+> 2. Düzeltme sınıf gezinmesini `[` `]` üzerine aldı; Türkçe klavyede bu tuşlar
+>    AltGr istiyor, yani pratikte hiç basılamadılar. Şimdi `w` / `s`, köşeli
+>    parantezler takma ad olarak duruyor.
+> 3. Ok tuşları hiçbir zaman kaydırmadı. ASCII olmayan tuşta karakter boş string
+>    oluyor ve Python'da boş string her şeyin alt dizisi — yakınlaştırma testi
+>    hep doğru dönüyordu. Aynı hata rakam dalında da vardı ve sınıfı sessizce
+>    sıfırlıyordu.
+>
+> `tests/test_keys.py` üçünü de kapsıyor. Üçünden ikisi ancak birileri
+> etiketlemeye oturup klavyeyi ölü bulunca fark edildi.
 
 ---
 

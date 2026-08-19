@@ -49,9 +49,17 @@ VIEW_WIDTH = 1280
 class Labeller:
     """Kare kare gezinip kutu ciziliyor; her gecişte etiket diske yaziliyor."""
 
-    def __init__(self, images: list[Path], classes: list[str], start: int = 0) -> None:
+    def __init__(
+        self, images: list[Path], classes: list[str], start: int = 0,
+        suggest_dir: Path | None = None,
+    ) -> None:
         self.images = images
         self.classes = classes
+        self.suggest_dir = suggest_dir
+        #: Modelin onerdigi kutular: (x, y, w, h, skor). Sinif YOK - Asama 1
+        #: dedektoru sinif bagimsiz, hangi levha oldugunu insan soyluyor.
+        self.suggestions: list[tuple[int, int, int, int, float]] = []
+        self.suggest_index = 0
         self.index = max(0, min(start, len(images) - 1))
         self.class_id = 0
         self.zoom = 1.0
@@ -60,6 +68,8 @@ class Labeller:
         self.drag_start: tuple[int, int] | None = None
         self.cursor = (0, 0)
         self.frame: np.ndarray | None = None
+        #: Bu karede "isaret yok" karari ACIKCA verildi mi? Bkz. save().
+        self.explicit_empty = False
         self.view_scale = 1.0
         self._load()
 
@@ -73,7 +83,13 @@ class Labeller:
         """Kareyi ve varsa onceki etiketlerini yukler."""
         self.frame = cv2.imread(str(self.images[self.index]))
         self.boxes = []
+        self.explicit_empty = False
+        self.suggestions = []
+        self.suggest_index = 0
         self.zoom, self.offset = 1.0, [0, 0]
+
+        if self.frame is not None and self.suggest_dir is not None:
+            self._load_suggestions()
 
         path = self.label_path
         if not path.exists() or self.frame is None:
@@ -94,8 +110,67 @@ class Labeller:
                 class_id,
             ))
 
+    def _load_suggestions(self) -> None:
+        """Model onerilerini yukler (preannotate.py ciktisi).
+
+        Format `<cx> <cy> <w> <h> <skor>` - basindaki sinif alani YOK, cunku
+        oneride sinif bilgisi bulunmuyor. Bu, oneri dosyasinin etiket dosyasi
+        sanilip yanlislikla egitime karismasini da engelliyor: bes alanli ama
+        farkli anlamda bir satiri YOLO okuyucusu kabul etmez.
+        """
+        path = self.suggest_dir / f"{self.images[self.index].stem}.txt"
+        if not path.exists():
+            return
+        height, width = self.frame.shape[:2]
+        for line in path.read_text(encoding="utf-8").splitlines():
+            parts = line.split()
+            if len(parts) != 5:
+                continue
+            cx, cy, bw, bh, score = (float(v) for v in parts)
+            self.suggestions.append((
+                int((cx - bw / 2) * width),
+                int((cy - bh / 2) * height),
+                int(bw * width),
+                int(bh * height),
+                score,
+            ))
+        # Yuksek skorlu once: insan once en olasi olana bakar.
+        self.suggestions.sort(key=lambda s: -s[4])
+
+    def accept_suggestion(self) -> None:
+        """Isaretli oneriyi SECILI SINIFLA gercek kutuya cevirir."""
+        if not self.suggestions:
+            return
+        x, y, bw, bh, _ = self.suggestions.pop(self.suggest_index)
+        self.boxes.append((x, y, bw, bh, self.class_id))
+        self.suggest_index = min(self.suggest_index, max(0, len(self.suggestions) - 1))
+
+    def reject_suggestion(self) -> None:
+        """Isaretli oneriyi atar. Diske hicbir sey yazilmaz."""
+        if not self.suggestions:
+            return
+        self.suggestions.pop(self.suggest_index)
+        self.suggest_index = min(self.suggest_index, max(0, len(self.suggestions) - 1))
+
     def save(self) -> None:
+        """Etiketi yazar - ama karar verilmemis kareye DOKUNMAZ.
+
+        Bos .txt "bu kare incelendi, isaret yok" demek ve egitimde negatif
+        ornek sayiliyor. Onceki surumde `n` ile hizlica gecilen her kare de
+        bos dosya aliyordu, cunku _step() her gecişte save() cagiriyor. Yani
+        yalnizca sayfalanan bir kare, hic bakilmadigi halde "isaretsiz" diye
+        kayda geciyordu - iceride levha varsa bu YANLIS NEGATIF olur ve model
+        levhayi gormemeyi ogrenir.
+
+        Artik bos dosya yalnizca su durumlarda yaziliyor:
+          - `d` ile acikca isaretsiz denmisse,
+          - ya da dosya zaten varsa (once incelenmis bir kare; kutulari `z`
+            ile silmek onu mesru sekilde negatife cevirir).
+        Ikisi de yoksa kare islenmemis kalir ve sonraki oturumda yeniden gelir.
+        """
         if self.frame is None:
+            return
+        if not self.boxes and not self.explicit_empty and not self.label_path.exists():
             return
         height, width = self.frame.shape[:2]
         lines = [
@@ -138,12 +213,38 @@ class Labeller:
                 cv2.FONT_HERSHEY_SIMPLEX, 0.45, (60, 220, 60), 1, cv2.LINE_AA,
             )
 
+        # Oneriler kesikli sari: onaylanmis yesil kutulardan bir bakista
+        # ayrilmali, yoksa insan modelin tahminini kendi etiketi sanir.
+        for i, (x, y, bw, bh, score) in enumerate(self.suggestions):
+            p1 = (int((x - ox) * scale), int((y - oy) * scale))
+            p2 = (int((x + bw - ox) * scale), int((y + bh - oy) * scale))
+            current = i == self.suggest_index
+            color = (0, 215, 255) if current else (90, 150, 180)
+            self._dashed_rect(view, p1, p2, color, 2 if current else 1)
+            if current:
+                cv2.putText(
+                    view, f"oneri {score:.2f}  a=kabul r=red",
+                    (p1[0], min(view.shape[0] - 4, p2[1] + 16)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA,
+                )
+
         if self.drag_start:
             cv2.rectangle(view, self.drag_start, self.cursor, (0, 200, 255), 2)
 
         panel = self._class_panel(view.shape[0])
         view = np.hstack([view, panel])
         return np.vstack([view, self._status_bar(view.shape[1])])
+
+    @staticmethod
+    def _dashed_rect(img, p1, p2, color, thickness: int, dash: int = 8) -> None:
+        """Kesikli dikdortgen - OpenCV'de hazir yok."""
+        (x1, y1), (x2, y2) = p1, p2
+        for x in range(min(x1, x2), max(x1, x2), dash * 2):
+            cv2.line(img, (x, y1), (min(x + dash, max(x1, x2)), y1), color, thickness)
+            cv2.line(img, (x, y2), (min(x + dash, max(x1, x2)), y2), color, thickness)
+        for y in range(min(y1, y2), max(y1, y2), dash * 2):
+            cv2.line(img, (x1, y), (x1, min(y + dash, max(y1, y2))), color, thickness)
+            cv2.line(img, (x2, y), (x2, min(y + dash, max(y1, y2))), color, thickness)
 
     def _class_panel(self, height: int) -> np.ndarray:
         """Sinif listesi kenar paneli.
@@ -179,14 +280,16 @@ class Labeller:
         cv2.putText(
             bar,
             f"kare {self.index + 1}/{len(self.images)}   islenen {done}   "
-            f"kutu {len(self.boxes)}   zoom {self.zoom:.1f}x   "
-            f"{self.images[self.index].name}",
+            f"kutu {len(self.boxes)}   "
+            + (f"oneri {len(self.suggestions)}   " if self.suggest_dir else "")
+            + f"zoom {self.zoom:.1f}x   {self.images[self.index].name}",
             (10, 46), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1, cv2.LINE_AA,
         )
         cv2.putText(
             bar,
             "0-9 sinif   w/s sinif gez   z geri al   n/p kare   d isaret yok   "
-            "+/- zoom   oklar kaydir   q cik",
+            + ("a kabul   r red   t sonraki oneri   " if self.suggest_dir else "")
+            + "+/- zoom   oklar kaydir   q cik",
             (10, 62), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (135, 135, 145), 1, cv2.LINE_AA,
         )
         return bar
@@ -258,10 +361,20 @@ class Labeller:
             self._step(-1)
         elif char == "d":
             # Bu karede isaret yok: bos etiket dosyasi negatif ornek demek.
+            # Bayrak sart - save() bunu gormezse kareye hic dokunmaz.
             self.boxes = []
+            self.explicit_empty = True
             self._step(1)
         elif char == "z" and self.boxes:
             self.boxes.pop()
+        elif char == "a":
+            # Oneriyi SECILI SINIFLA kabul et. Sinif her zaman insandan gelir:
+            # Asama 1 dedektoru "isaret var" diyor, hangisi oldugunu bilmiyor.
+            self.accept_suggestion()
+        elif char == "r":
+            self.reject_suggestion()
+        elif char == "t" and self.suggestions:
+            self.suggest_index = (self.suggest_index + 1) % len(self.suggestions)
         elif char and char in "+=":
             self.zoom = min(6.0, self.zoom * 1.5)
         elif char and char in "-_":
@@ -316,9 +429,29 @@ def main(argv: list[str] | None = None) -> int:
         "--only-empty", action="store_true",
         help="Yalnizca isaretsiz isaretlenmis kareleri gez - gozden gecirme icin",
     )
+    parser.add_argument(
+        "--suggest", type=Path, default=None,
+        help="preannotate.py oneri klasoru; kutular kesikli sari cizilir",
+    )
+    parser.add_argument(
+        "--only-suggested", action="store_true",
+        help="Yalnizca modelin kutu onerdigi kareleri gez",
+    )
     args = parser.parse_args(argv)
 
+    if args.only_suggested and args.suggest is None:
+        raise SystemExit("--only-suggested icin --suggest de gerekli.")
+
     images = sorted(args.frames.glob("*.jpg"))
+    if args.only_suggested:
+        # Modelin bos gectigi kareleri atlamak zaman kazandirir, ama bedeli
+        # var: modelin KACIRDIGI levhalar da hic gorulmez. Bu yuzden secime
+        # birakildi, varsayilan degil.
+        images = [
+            p for p in images
+            if (args.suggest / f"{p.stem}.txt").exists()
+            and (args.suggest / f"{p.stem}.txt").read_text(encoding="utf-8").strip()
+        ]
     if args.only_empty:
         images = [
             p for p in images
@@ -331,19 +464,26 @@ def main(argv: list[str] | None = None) -> int:
     classes = load_classes(args.classes)
     print(f"{len(images)} kare, {len(classes)} sinif\n")
     print("  sol tik + surukle : kutu ciz")
-    print("  0-9 / a-p         : sinif sec")
+    print("  0-9               : ilk on sinif")
+    print("  w / s             : sinif listesinde gez (10 ustu icin)")
     print("  z                 : son kutuyu geri al")
     print("  + / -             : yakinlastir / uzaklastir")
     print("  ok tuslari        : kaydir")
     print("  n / p             : sonraki / onceki kare")
     print("  d                 : bu karede isaret yok, ilerle")
+    if args.suggest:
+        print("  a / r             : oneriyi kabul et (secili sinifla) / reddet")
+        print("  t                 : sonraki oneriye gec")
     print("  q                 : kaydet ve cik\n")
     for i, name in enumerate(classes):
         if i < len(KEYS):
             print(f"  [{KEYS[i]}] {name}")
     print()
+    if args.suggest:
+        print("Kesikli sari kutular MODEL ONERISI, etiket degil. Kabul edilmeyen")
+        print("oneri diske yazilmaz; sinifi her zaman sen veriyorsun.\n")
 
-    Labeller(images, classes, args.start).run()
+    Labeller(images, classes, args.start, args.suggest).run()
     return 0
 
 
