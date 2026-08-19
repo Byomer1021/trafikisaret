@@ -16,6 +16,25 @@ label.py onerileri farkli renkte cizer ve onaylanmayani kaydetmez.
 Ayrica dedektor SINIF BAGIMSIZ: "burada bir isaret var" diyor, hangisi oldugunu
 soylemiyor. Yani oneri yalnizca kutu geometrisi; sinifi her zaman insan veriyor.
 
+Cikarim cozunurlugu 960, egitim 640 iken
+-----------------------------------------
+Dedektor 640 pikselde egitildi ama ONERI URETIRKEN 960'ta calistiriliyor.
+Bu tuhaf gorunuyor, olculdugu icin boyle. Ayni agirlikla, ayni test kumesinde
+(17 kare, 29 kutu), en dusuk esikte duyarlik:
+
+    640 px  ->  0.379   (29 kutunun 11'i)
+    960 px  ->  0.724   (29 kutunun 21'i)
+   1280 px  ->  0.448
+
+Kutu medyani 39x33 piksel; 640'a olceklenince bu ~13 piksele iniyor ve
+dedektorun cozebilecegi sinirin altina giriyor. 960'ta ~20 piksel kaliyor.
+1280'in daha KOTU cikmasi da bilgi: egitim cozunurlugundan fazla uzaklasinca
+ozellikler artik ogrenilene benzemiyor. Yani "buyuk hep daha iyi" degil,
+optimum var ve olcmeden bulunmuyor.
+
+Not: 29 kutuluk bir kumede 0.72 ile 0.66 arasindaki fark gurultu. 0.38 ile
+0.72 arasindaki fark (11 kutuya karsi 21) gurultu degil.
+
 Esik tahmin edilmiyor, olculuyor
 --------------------------------
 On-isaretlemede hatalarin maliyeti simetrik degil:
@@ -151,9 +170,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--weights", type=Path, default=DEFAULT_WEIGHTS)
     parser.add_argument("--frames", type=Path, default=ROOT / "data" / "frames")
     parser.add_argument("--out", type=Path, default=ROOT / "data" / "suggestions")
-    parser.add_argument("--conf", type=float, default=0.15,
+    parser.add_argument("--conf", type=float, default=0.10,
                         help="Dusuk tutulur: kacirmak fazladan kutudan pahali")
-    parser.add_argument("--imgsz", type=int, default=640)
+    parser.add_argument("--imgsz", type=int, default=960,
+                        help="Egitim 640'ta olsa da cikarim 960'ta daha iyi - olculdu")
     parser.add_argument("--device", default="cpu")
     parser.add_argument(
         "--calibrate", action="store_true",
