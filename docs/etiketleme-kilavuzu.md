@@ -23,6 +23,14 @@ etiketlenirse model çelişkili sinyal öğrenir ve metrikler yanıltıcı çık
 | ok tuşları | kaydır (yakınlaştırılmışken) |
 | `q` | kaydet ve çık |
 
+Model önerisiyle çalışırken (`--suggest`) üç tuş daha:
+
+| Tuş | İş |
+|---|---|
+| `a` | seçili öneriyi **seçili sınıfla** kabul et |
+| `r` | seçili öneriyi reddet |
+| `t` | sonraki öneriye geç |
+
 Sınıf listesi ekranın sağ şeridinde duruyor, seçili olan yeşil vurgulu.
 Ezberlemene gerek yok. **Sınıf tuşlarıyla komut tuşları ayrı**: `d` ve `n`
 yalnızca komut, sınıf değil.
@@ -43,6 +51,27 @@ yalnızca komut, sınıf değil.
 >
 > `tests/test_keys.py` üçünü de kapsıyor. Üçünden ikisi ancak birileri
 > etiketlemeye oturup klavyeyi ölü bulunca fark edildi.
+
+---
+
+## Model önerileri
+
+`preannotate.py` kesikli sarı kutular üretiyor. Bunlar **etiket değil, tahmin**;
+onaylamadığın hiçbiri diske yazılmaz ve sınıfı her zaman sen veriyorsun —
+dedektör sınıf bağımsız, "burada bir şey var" demekten fazlasını bilmiyor.
+
+**Önerilere güvenme.** İlk ölçümde 43 önerinin ancak 10'u gerçek levhaydı;
+model Redbull logosuna, Shell tabelasına, araba stop lambasına, servis
+aracındaki "OKUL TAŞITI" yazısına da kutu attı. Öğrendiği şey henüz "trafik
+işareti" değil, "kırmızı kontrastlı dikdörtgen" — projenin başında renk
+sezgiselini çökerten hatanın aynısı.
+
+Öneri iki işe yarıyor: **gözünü doğru yere çekiyor** ve gerçek levhalarda
+**kutuyu hazır getiriyor**. Kutu gevşekse `r` ile at, kendin çiz. Sıkı kutu
+gevşek kutudan değerli.
+
+**Öneri gelmemesi "levha yok" demek değil.** Ölçülen duyarlık ~%66; her üç
+levhadan birini model hiç görmüyor. Kareye yine de bakman gerek.
 
 ---
 
