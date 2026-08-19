@@ -25,3 +25,11 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Turetilmis veri seti: split_dataset.py istendigi an yeniden uretiyor ve
+# icinde ham karelerin KOPYALARI var (plaka/yuz). Depoda durmasi hem gereksiz
+# hem de yukaridaki mahremiyet kuralini arka kapidan deler.
+data/dataset*/
+
+# Model onerileri: preannotate.py ciktisi. Etiket degil, tahmin.
+data/suggestions/

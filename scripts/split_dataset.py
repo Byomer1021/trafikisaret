@@ -92,7 +92,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--val", type=float, default=0.2)
     parser.add_argument("--test", type=float, default=0.1)
     parser.add_argument("--gap", type=int, default=DEFAULT_GAP_SECONDS)
-    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--seed", type=int, default=None,
+                        help="Sabit tohum. Verilmezse kapsama saglayan ilk tohum aranir.")
+    parser.add_argument("--max-seed", type=int, default=200)
+    parser.add_argument(
+        "--agnostic", action="store_true",
+        help="Butun siniflari tek sinifa indir (Asama 1 dedektoru icin)",
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
@@ -101,15 +107,57 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"Etiketli kare bulunamadi: {args.frames}")
 
     groups = build_groups(items, args.gap)
-    random.Random(args.seed).shuffle(groups)
 
-    n_val = max(1, round(len(groups) * args.val))
-    n_test = max(1, round(len(groups) * args.test))
-    assigned = {
-        "val": groups[:n_val],
-        "test": groups[n_val:n_val + n_test],
-        "train": groups[n_val + n_test:],
-    }
+    total_boxes = sum(sum(count_classes(g).values()) for g in groups)
+
+    def assign(seed: int) -> dict[str, list[list[Path]]]:
+        """Gruplari KUTU sayisina gore paylastirir, grup sayisina gore degil.
+
+        Gruplar kutu bakimindan cok farkli: bazisi tek isaretli tek kare,
+        bazisi bes karede alti kutu. Grup sayisina gore bolununce test kumesi
+        13 kutuya dusmustu ve o kadar kucuk bir kumede olculen skor gurultuden
+        ibaret olurdu.
+        """
+        shuffled = list(groups)
+        random.Random(seed).shuffle(shuffled)
+
+        targets = {"val": total_boxes * args.val, "test": total_boxes * args.test}
+        out: dict[str, list[list[Path]]] = {"val": [], "test": [], "train": []}
+        filled = {"val": 0, "test": 0}
+
+        for group in shuffled:
+            size = sum(count_classes(group).values())
+            # Hedefine en uzak olan bolume ver; ikisi de dolduysa egitime.
+            candidates = [s for s in ("val", "test") if filled[s] < targets[s]]
+            if candidates:
+                pick = max(candidates, key=lambda s: targets[s] - filled[s])
+                out[pick].append(group)
+                filled[pick] += size
+            else:
+                out["train"].append(group)
+        return out
+
+    def uncovered(split: dict[str, list[list[Path]]]) -> set[int]:
+        """Egitimde karsiligi olmayan dogrulama/test siniflari."""
+        train = set(count_classes([p for g in split["train"] for p in g]))
+        held = set(count_classes([p for g in split["val"] + split["test"] for p in g]))
+        return held - train
+
+    if args.seed is not None:
+        seed = args.seed
+        assigned = assign(seed)
+    else:
+        # Tohum SKORA gore degil KAPSAMAYA gore seciliyor: her degerlendirme
+        # sinifinin egitimde de ornegi olmali, yoksa o sinifin skoru anlamsiz.
+        # Skora bakip tohum secmek olcumu kendi lehine egmek olurdu.
+        seed, assigned = 0, assign(0)
+        for candidate in range(args.max_seed):
+            trial = assign(candidate)
+            if not uncovered(trial):
+                seed, assigned = candidate, trial
+                break
+        print(f"tohum {seed} secildi (olcut: her degerlendirme sinifi egitimde de var)")
+        print()
 
     classes = [
         line.strip()
@@ -131,12 +179,12 @@ def main(argv: list[str] | None = None) -> int:
               f"{sum(counts.values()):>7}{len(counts):>7}")
 
     # Egitimde olmayan bir sinif dogrulamada varsa metrik yaniltir.
-    missing = set(per_split_counts["val"]) - set(per_split_counts["train"])
+    missing = uncovered(assigned)
     if missing:
         print("\nUYARI: dogrulamada olup egitimde olmayan sinif(lar):")
         for cid in sorted(missing):
             print(f"  [{cid}] {classes[cid] if cid < len(classes) else cid}")
-        print("  Bu siniflarin skoru anlamsiz olur; --seed degistirmeyi deneyin.")
+        print("  Bu siniflarin skoru anlamsiz olur.")
 
     if args.dry_run:
         print("\n--dry-run: dosya yazilmadi.")
@@ -147,11 +195,25 @@ def main(argv: list[str] | None = None) -> int:
             (args.out / split / kind).mkdir(parents=True, exist_ok=True)
         for path in (p for group in assigned[split] for p in group):
             shutil.copyfile(path, args.out / split / "images" / path.name)
-            shutil.copyfile(
-                path.with_suffix(".txt"), args.out / split / "labels" / f"{path.stem}.txt"
-            )
+            target = args.out / split / "labels" / f"{path.stem}.txt"
+            if args.agnostic:
+                # Asama 1 yalnizca "burada bir isaret var" ogreniyor; boylece
+                # 280 kutunun TAMAMI tek sinifi besliyor. Sinif ayrimi kirpma
+                # uzerinde calisan Asama 2 siniflandiricisina birakildi.
+                lines = [
+                    "0 " + line.split(" ", 1)[1]
+                    for line in path.with_suffix(".txt").read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                ]
+                target.write_text(
+                    "\n".join(lines) + ("\n" if lines else ""), encoding="utf-8"
+                )
+            else:
+                shutil.copyfile(path.with_suffix(".txt"), target)
 
     # Ultralytics veri tanimi.
+    if args.agnostic:
+        classes = ["isaret"]
     names = "\n".join(f"  {i}: {name}" for i, name in enumerate(classes))
     (args.out / "data.yaml").write_text(
         f"path: {args.out.resolve().as_posix()}\n"
