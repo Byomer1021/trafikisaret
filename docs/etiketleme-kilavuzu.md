@@ -5,8 +5,26 @@ etiketlenirse model çelişkili sinyal öğrenir ve metrikler yanıltıcı çık
 
 ```bash
 .venv\Scripts\python.exe scripts\label.py
-.venv\Scripts\python.exe scripts\label.py --start 40    # 41. kareden devam
+.venv\Scripts\python.exe scripts\label.py --start 150     # 151. kareden devam
+.venv\Scripts\python.exe scripts\label.py --only-empty    # bos isaretlenenleri gozden gecir
 ```
+
+## Tuşlar
+
+| Tuş | İş |
+|---|---|
+| sol tık + sürükle | kutu çiz |
+| `0`-`9` | ilk on sınıfı doğrudan seç |
+| **`w` / `s`** | **sınıf listesinde gez — 10 üstü sınıflara böyle ulaşılır** |
+| `z` | son kutuyu geri al |
+| `n` / `p` | sonraki / önceki kare |
+| `d` | bu karede işaret yok, ilerle |
+| `+` / `-` | yakınlaştır / uzaklaştır |
+| ok tuşları | kaydır (yakınlaştırılmışken) |
+| `q` | kaydet ve çık |
+
+Sınıf listesi ekranın sağ şeridinde duruyor, seçili olan vurgulu. Ezberlemene
+gerek yok.
 
 ## Tuşlar
 

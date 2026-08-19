@@ -39,6 +39,9 @@ WINDOW = "etiketleme"
 #: kucuk bir isaret siniflandirilamaz ve egitimi bozar.
 MIN_BOX_PX = 12
 
+#: Ok tuslariyla bir adimda kaydirilan piksel.
+PAN_STEP = 120
+
 #: Goruntunun ekranda kaplayacagi genislik.
 VIEW_WIDTH = 1280
 
@@ -182,7 +185,7 @@ class Labeller:
         )
         cv2.putText(
             bar,
-            "0-9 sinif   [ ] sinif gez   z geri al   n/p kare   d isaret yok   "
+            "0-9 sinif   w/s sinif gez   z geri al   n/p kare   d isaret yok   "
             "+/- zoom   oklar kaydir   q cik",
             (10, 62), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (135, 135, 145), 1, cv2.LINE_AA,
         )
@@ -220,49 +223,67 @@ class Labeller:
     def run(self) -> None:
         cv2.namedWindow(WINDOW, cv2.WINDOW_AUTOSIZE)
         cv2.setMouseCallback(WINDOW, self.on_mouse)
-        pan = 120
 
         while True:
             cv2.imshow(WINDOW, self.render())
-            key = cv2.waitKey(20) & 0xFF
-            if key == 255:
+            # waitKeyEx: ok tuslari & 0xFF ile ezilince ayirt edilemiyordu.
+            key = cv2.waitKeyEx(20)
+            if key in (-1, 255):
                 continue
-            char = chr(key) if 32 <= key < 127 else ""
-
-            if char == "q":
-                self.save()
+            if self.handle_key(key):
                 break
-            elif char == "n":
-                self._step(1)
-            elif char == "p":
-                self._step(-1)
-            elif char == "d":
-                # Bu karede isaret yok: bos etiket dosyasi negatif ornek demek.
-                self.boxes = []
-                self._step(1)
-            elif char == "z" and self.boxes:
-                self.boxes.pop()
-            elif char in "+=":
-                self.zoom = min(6.0, self.zoom * 1.5)
-            elif char in "-_":
-                self.zoom = max(1.0, self.zoom / 1.5)
-            elif char in KEYS and KEYS.index(char) < len(self.classes):
-                self.class_id = KEYS.index(char)
-            elif char == "[":
-                self.class_id = (self.class_id - 1) % len(self.classes)
-            elif char == "]":
-                self.class_id = (self.class_id + 1) % len(self.classes)
-            elif key in (81, 2):
-                self.offset[0] -= pan
-            elif key in (83, 3):
-                self.offset[0] += pan
-            elif key in (82, 0):
-                self.offset[1] -= pan
-            elif key in (84, 1):
-                self.offset[1] += pan
 
         cv2.destroyAllWindows()
         self.report()
+
+
+    def handle_key(self, key: int) -> bool:
+        """Tek tus islemi. True donerse dongu biter.
+
+        Ayri metot: tus haritasi iki kez bozuldu (once sinif harfleri
+        komutlarla carpisti, sonra [ ve ] Turkce klavyede basilamadi),
+        ve ikisi de ancak elle denenince fark edildi. Burada GUI
+        acmadan test edilebiliyor.
+        """
+        # Ok tuslari icin char bos kalir; asagidaki `char and ...`
+        # korumalari olmadan bos dize her dizeye ait sayilir.
+        char = chr(key) if 32 <= key < 127 else ""
+
+        if char == "q":
+            self.save()
+            return True
+        elif char == "n":
+            self._step(1)
+        elif char == "p":
+            self._step(-1)
+        elif char == "d":
+            # Bu karede isaret yok: bos etiket dosyasi negatif ornek demek.
+            self.boxes = []
+            self._step(1)
+        elif char == "z" and self.boxes:
+            self.boxes.pop()
+        elif char and char in "+=":
+            self.zoom = min(6.0, self.zoom * 1.5)
+        elif char and char in "-_":
+            self.zoom = max(1.0, self.zoom / 1.5)
+        elif char.isdigit() and int(char) < len(self.classes):
+            self.class_id = KEYS.index(char)
+        elif char and char in "w[":
+            # Turkce klavyede [ ve ] AltGr gerektiriyor ve pratikte
+            # basilamiyor; duz harfler her duzende calisiyor.
+            self.class_id = (self.class_id - 1) % len(self.classes)
+        elif char and char in "s]":
+            self.class_id = (self.class_id + 1) % len(self.classes)
+        elif key in (81, 2, 2424832):
+            self.offset[0] -= PAN_STEP
+        elif key in (83, 3, 2555904):
+            self.offset[0] += PAN_STEP
+        elif key in (82, 0, 2490368):
+            self.offset[1] -= PAN_STEP
+        elif key in (84, 1, 2621440):
+            self.offset[1] += PAN_STEP
+
+        return False
 
     def report(self) -> None:
         labelled = [p.with_suffix(".txt") for p in self.images if p.with_suffix(".txt").exists()]
