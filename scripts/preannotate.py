@@ -35,6 +35,20 @@ optimum var ve olcmeden bulunmuyor.
 Not: 29 kutuluk bir kumede 0.72 ile 0.66 arasindaki fark gurultu. 0.38 ile
 0.72 arasindaki fark (11 kutuya karsi 21) gurultu degil.
 
+Mukerrer kutular: bastirma esigi 0.45
+--------------------------------------
+Ultralytics'in varsayilan NMS esigi 0.7 ve bu, ayni levhanin ustune ust uste
+uc kutu birakiyordu - insanin her birini ayri ayri reddetmesi gerekiyordu.
+0.45'e cekildi. Ayni test kumesinde olculdu:
+
+    NMS      duyarlik   fazla kutu/kare  (esik 0.10)
+    0.70       0.655          0.47
+    0.45       0.655          0.35
+    0.30       0.655          0.35
+
+Duyarlik hic degismiyor, gereksiz kutu ucte bir azaliyor. 0.30'a inmenin ek
+faydasi yok.
+
 Esik tahmin edilmiyor, olculuyor
 --------------------------------
 On-isaretlemede hatalarin maliyeti simetrik degil:
@@ -93,11 +107,16 @@ def iou(a: Box, b: Box) -> float:
 
 
 def predict(
-    model, images: list[Path], conf: float, imgsz: int
+    model, images: list[Path], conf: float, imgsz: int, nms_iou: float = 0.45
 ) -> Iterator[tuple[Path, list[tuple[Box, float]]]]:
-    """Her kare icin (kutu, skor) listesi uretir."""
+    """Her kare icin (kutu, skor) listesi uretir.
+
+    `nms_iou` bastirma esigi. Varsayilan 0.7 ile ayni levhanin ustune ust uste
+    uc kutu dusuyordu ve bunlari tek tek reddetmek insanin isini artiriyordu.
+    """
     for image in images:
-        result = model.predict(str(image), conf=conf, imgsz=imgsz, verbose=False)[0]
+        result = model.predict(str(image), conf=conf, imgsz=imgsz, iou=nms_iou,
+                               verbose=False)[0]
         boxes = [
             ((*box.xywhn[0].tolist(),), float(box.conf[0]))
             for box in result.boxes
@@ -111,6 +130,7 @@ def calibrate(
     imgsz: int,
     thresholds: list[float],
     label_of: Callable[[Path], Path],
+    nms_iou: float = 0.45,
 ) -> None:
     """Ayrilmis kumede esik ile duyarlik dengesini olcer.
 
@@ -126,7 +146,7 @@ def calibrate(
     # En dusuk esikte bir kez tahmin al, sonra skora gore filtrele: ayni
     # goruntuyu yedi kez modelden gecirmenin anlami yok.
     lowest = min(thresholds)
-    cached = dict(predict(model, images, lowest, imgsz))
+    cached = dict(predict(model, images, lowest, imgsz, nms_iou))
 
     header = (f"{'esik':>6} {'duyarlik':>9} {'bulunan':>8} {'oneri':>7} "
               f"{'oneri/kare':>11} {'fazla/kare':>11}")
@@ -174,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Dusuk tutulur: kacirmak fazladan kutudan pahali")
     parser.add_argument("--imgsz", type=int, default=960,
                         help="Egitim 640'ta olsa da cikarim 960'ta daha iyi - olculdu")
+    parser.add_argument("--nms-iou", type=float, default=0.45,
+                        help="Bastirma esigi; dusuk = ayni levhaya daha az mukerrer kutu")
     parser.add_argument("--device", default="cpu")
     parser.add_argument(
         "--calibrate", action="store_true",
@@ -209,6 +231,7 @@ def main(argv: list[str] | None = None) -> int:
             model, images, args.imgsz,
             [0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50],
             lambda p: labels / f"{p.stem}.txt",
+            args.nms_iou,
         )
         return 0
 
@@ -223,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
     total = frames_with = 0
-    for image, scored in predict(model, images, args.conf, args.imgsz):
+    for image, scored in predict(model, images, args.conf, args.imgsz, args.nms_iou):
         lines = [
             f"{cx:.6f} {cy:.6f} {w:.6f} {h:.6f} {score:.4f}"
             for (cx, cy, w, h), score in scored
