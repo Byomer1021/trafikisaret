@@ -437,12 +437,35 @@ def main(argv: list[str] | None = None) -> int:
         "--only-suggested", action="store_true",
         help="Yalnizca modelin kutu onerdigi kareleri gez",
     )
+    parser.add_argument(
+        "--only", type=Path, default=None,
+        help="Yalnizca bu dosyada listelenen kareleri gez (satir basina bir ad)",
+    )
+    parser.add_argument(
+        "--new", action="store_true",
+        help="Yalnizca hic islenmemis kareleri gez (etiket dosyasi olmayanlar)",
+    )
     args = parser.parse_args(argv)
 
     if args.only_suggested and args.suggest is None:
         raise SystemExit("--only-suggested icin --suggest de gerekli.")
 
     images = sorted(args.frames.glob("*.jpg"))
+    if args.only is not None:
+        # Belirli bir kare listesi: rastgele ornekleme gibi disaridan
+        # belirlenen kuyruklari gezebilmek icin. Sira dosyadaki sira.
+        wanted = [
+            line.strip()
+            for line in args.only.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.startswith("#")
+        ]
+        by_stem = {p.stem: p for p in images}
+        eksik = [w for w in wanted if Path(w).stem not in by_stem]
+        if eksik:
+            print(f"UYARI: {len(eksik)} kare bulunamadi, ilki: {eksik[0]}")
+        images = [by_stem[Path(w).stem] for w in wanted if Path(w).stem in by_stem]
+    if args.new:
+        images = [p for p in images if not p.with_suffix(".txt").exists()]
     if args.only_suggested:
         # Modelin bos gectigi kareleri atlamak zaman kazandirir, ama bedeli
         # var: modelin KACIRDIGI levhalar da hic gorulmez. Bu yuzden secime
