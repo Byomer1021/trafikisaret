@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import shutil
 from collections import defaultdict
 from pathlib import Path
 
@@ -152,6 +153,15 @@ def main(argv: list[str] | None = None) -> int:
     if not by_class:
         raise SystemExit("Hic kirpma uretilemedi.")
 
+    # Klasorler ONCE temizleniyor. Aksi halde eski kirpmalar birikiyor ve
+    # sessizce yaniltiyor: `diger`den `diger_uyari`ya tasinan 17 levha, sinif
+    # klasorunde dosya olarak kaldigi icin gozden gecirme tabakasi 45 yerine
+    # 65 kirpma gosteriyordu. Kirpmalar tamamen turetilmis veri; her seferinde
+    # sifirdan yazilmalari dogru davranis.
+    if args.out.is_dir():
+        for folder in args.out.iterdir():
+            if folder.is_dir() and folder.name != "_tabakalar":
+                shutil.rmtree(folder)
     args.out.mkdir(parents=True, exist_ok=True)
     total = 0
     for class_id, crops in sorted(by_class.items()):
