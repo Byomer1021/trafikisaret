@@ -46,6 +46,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--count", type=int, default=60, help="Cikarilacak kare sayisi")
     parser.add_argument("--start", type=float, default=0.0)
     parser.add_argument("--end", type=float, default=None)
+    parser.add_argument(
+        "--skip-labelled", action="store_true",
+        help="Etiketi olan kareleri yeniden yazma",
+    )
     parser.add_argument("--width", type=int, default=1920, help="Kaydedilecek genislik")
     args = parser.parse_args(argv)
 
@@ -70,8 +74,14 @@ def main(argv: list[str] | None = None) -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
     stem = args.video.stem.replace(" ", "_")
-    written = 0
+    written = korunan = 0
     for t in times:
+        # Etiketli bir karenin goruntusunu yeniden yazmak icerik olarak
+        # zararsiz (ayni kare, ayni piksel), ama emek orada duruyor ve ona
+        # dokunmamak dogru varsayilan. Yeniden cozumleme zamani da bosa gider.
+        if args.skip_labelled and (args.out / f"{stem}_{int(t):05d}.txt").exists():
+            korunan += 1
+            continue
         cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
         ok, frame = cap.read()
         if not ok:
@@ -91,6 +101,8 @@ def main(argv: list[str] | None = None) -> int:
     cap.release()
 
     print(f"{written} kare yazildi -> {args.out.resolve()}")
+    if korunan:
+        print(f"{korunan} kare atlandi (etiketi var, dokunulmadi)")
     return 0
 
 

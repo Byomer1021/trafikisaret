@@ -90,6 +90,49 @@ kutu arasındaki fark da gürültü. Tablodan çıkarılabilecek tek sağlam son
 
 ---
 
+## 3b. Darboğaz kapasite değil veri — kayıp eğrilerinden okundu
+
+Bölüm 3 "muhtemel sebep model kapasitesi" diye bitiyordu. Bu bir hipotezdi ve
+ucuza sınandı: daha büyük model denemek yerine `results.csv`'deki eğitim ve
+doğrulama kayıplarına bakmak yetti.
+
+`det_960`, kutu kaybı:
+
+| epoch | eğitim | doğrulama | fark |
+|---|---|---|---|
+| 7 | 2.241 | 2.249 | 0.01 |
+| 19 | 1.947 | 2.082 | 0.14 |
+| 31 | 1.650 | 2.040 | 0.39 |
+| 40 | 1.567 | 2.066 | **0.50** |
+
+Doğrulama kaybı 13. epoch'tan sonra düzleşiyor, eğitim kaybı düşmeye devam
+ediyor ve aradaki fark açılıyor. Bu **ezberleme** deseni: model eğitim
+kümesinde iyileşiyor, doğrulamada iyileşmiyor.
+
+`det_640`'ta aynı şey daha keskin: doğrulama kutu kaybı 3.305'ten yalnızca
+3.104'e inerken eğitim 2.684'ten 1.588'e düşüyor, ve mAP50 41. epoch'ta
+0.251'e çıkıp 60. epoch'ta 0.194'e geriliyor.
+
+**Sonuç: kapasite darboğaz değil.** Daha büyük bir model (yolov8s, ~3.7x
+parametre) 363 kutuluk bir kümede daha hızlı ezberler; sorunu çözmez,
+hızlandırır. CPU'da 5-13 saat sürecek o deney yapılmadı ve yapılmamasının
+gerekçesi bu tablo.
+
+Doğru müdahale daha fazla etiketli veri. Nereden geleceği de ölçüldü:
+
+| kaynak | süre | kare | kutu | örnekleme |
+|---|---|---|---|---|
+| maltepe | 76 dk | 462 | 452 | 9.8 sn |
+| istabul_yagmur | 19 dk | 74 | 66 | 15.4 sn |
+| istanbul_gece | 26 dk | 56 | 34 | 27.9 sn |
+
+Yağmur ve gece 1.6x ve 2.8x daha seyrek örneklenmiş ve 552 kutunun ancak
+100'ünü veriyor. Model de tam orada zayıf: bölüm 3'teki tabloda `det_960`
+yeni maltepe karelerinde 0.667 duyarlık alırken eski karelerde (yağmur ve
+gece dahil) 0.343 alıyor. Veri en ince olduğu yerde model en kötü.
+
+---
+
 ## 4. Ön-işaretleme eşiği
 
 Öneri üretirken hataların maliyeti simetrik değil: kaçırılan levhayı insan
