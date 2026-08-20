@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import random
+import shutil
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -228,6 +229,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print("\n--dry-run: dosya yazilmadi.")
         return 0
+
+    # Ayni sebep: bir kirpma onceki bolmede val'deyse ve simdi train'e
+    # gectiyse, eski kopya silinmezse iki yerde birden durur.
+    for split in SPLITS:
+        target = args.out / split
+        if target.is_dir():
+            shutil.rmtree(target)
 
     written = defaultdict(int)
     frames_cache: dict[Path, object] = {}

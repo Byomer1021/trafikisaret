@@ -18,7 +18,6 @@ Calistirmak icin:
 from __future__ import annotations
 
 import sys
-import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +25,9 @@ import cv2
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+from tmpdir import temp_dir  # noqa: E402
 sys.argv = ["label.py"]
 
 import label  # noqa: E402
@@ -45,8 +47,7 @@ def build(tmp: Path, count: int = 3) -> label.Labeller:
 def main() -> int:
     failures: list[str] = []
 
-    with tempfile.TemporaryDirectory() as td:
-        tmp = Path(td)
+    with temp_dir() as tmp:
         tool = build(tmp)
 
         # 1) Sadece sayfalamak kareyi negatife cevirmemeli.

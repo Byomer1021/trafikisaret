@@ -190,9 +190,18 @@ def main(argv: list[str] | None = None) -> int:
         print("\n--dry-run: dosya yazilmadi.")
         return 0
 
+    # Cikti klasorleri ONCE siliniyor. Uzerine yazmak yetmiyor: bir kare
+    # onceki bolmede val, yenisinde train olabiliyor ve eski kopya yerinde
+    # kaldigi icin AYNI KARE iki bolumde birden bulunuyor. Bu tam olarak
+    # bolme mantiginin engellemek icin var oldugu sey - model dogrulama
+    # karesini egitimde gorur ve skor sisir. Bir kez oldu: ikinci turda
+    # train ile val 66 karede, train ile test 34 karede kesisti.
     for split in SPLITS:
+        target = args.out / split
+        if target.is_dir():
+            shutil.rmtree(target)
         for kind in ("images", "labels"):
-            (args.out / split / kind).mkdir(parents=True, exist_ok=True)
+            (target / kind).mkdir(parents=True, exist_ok=True)
         for path in (p for group in assigned[split] for p in group):
             shutil.copyfile(path, args.out / split / "images" / path.name)
             target = args.out / split / "labels" / f"{path.stem}.txt"

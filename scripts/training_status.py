@@ -61,6 +61,32 @@ def total_epochs(run: Path) -> int | None:
     return None
 
 
+def val_box_count(run: Path) -> int:
+    """Kosunun kullandigi dogrulama kumesindeki kutu sayisi.
+
+    args.yaml veri tanimini gosteriyor; oradan val klasorune inip etiketleri
+    sayiyoruz. Sabit yazmak yerine saymak sart: kume buyudukce sabit sayi
+    sessizce yalan soyler.
+    """
+    args_file = run / "args.yaml"
+    if not args_file.is_file():
+        return 0
+    data = None
+    for line in args_file.read_text(encoding="utf-8").splitlines():
+        if line.startswith("data:"):
+            data = Path(line.split(":", 1)[1].strip())
+            break
+    if data is None or not data.is_file():
+        return 0
+    labels = data.parent / "val" / "labels"
+    if not labels.is_dir():
+        return 0
+    return sum(
+        len([ln for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()])
+        for f in labels.glob("*.txt")
+    )
+
+
 def spark(values: list[float]) -> str:
     """mAP seyrini tek satirda cizer; sayilar tabloyu sisirmesin diye."""
     if not values:
@@ -140,8 +166,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nagirlik    : {weights}  ({size:.0f} MB)")
         print("             en iyi epoch'un kopyasi; egitim kesilse de kullanilabilir.")
 
-    print("\nNot: dogrulama kumesi 58 kutu. Bu buyuklukte birkac yuzde puanlik")
-    print("oynamalar gurultu; seyrin YONU sayilardan daha cok sey soyluyor.")
+    # Kume buyuklugu SAYILIYOR, yazilmiyor. Onceki surumde "58 kutu" sabit
+    # metindi; veri iki katina cikip dogrulama 115 kutuya yukselince uyari
+    # sessizce yanlis bir sayi soylemeye basladi. Metrigin ne kadar guvenilir
+    # oldugunu anlatan bir not, kendisi eskirse zarar verir.
+    boxes = val_box_count(run)
+    if not boxes:
+        return 0
+    print(f"\nNot: dogrulama kumesi {boxes} kutu.", end=" ")
+    if boxes < 100:
+        print("Bu buyuklukte birkac yuzde puanlik")
+        print("oynamalar gurultu; seyrin YONU sayilardan daha cok sey soyluyor.")
+    else:
+        print("Kucuk sayilir ama birkac puanlik")
+        print("farklar artik tamamen gurultu degil.")
     return 0
 
 

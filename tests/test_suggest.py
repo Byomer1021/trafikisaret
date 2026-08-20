@@ -18,7 +18,6 @@ Calistirmak icin:
 from __future__ import annotations
 
 import sys
-import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +25,9 @@ import cv2
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+from tmpdir import temp_dir  # noqa: E402
 sys.argv = ["label.py"]
 
 import label  # noqa: E402
@@ -54,8 +56,8 @@ def build(tmp: Path):
 def main() -> int:
     failures: list[str] = []
 
-    with tempfile.TemporaryDirectory() as td:
-        tool, images = build(Path(td))
+    with temp_dir() as tmp:
+        tool, images = build(tmp)
 
         # 1) Oneriler yuklenmeli ve skora gore siralanmali.
         if len(tool.suggestions) != 2:
