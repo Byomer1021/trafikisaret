@@ -16,6 +16,18 @@ dogrulama dogrulugu yukselir. Olculen sey genelleme degil ezber olur.
 Bu yuzden gruplama split_dataset.py'den ICE AKTARILIYOR, yeniden yazilmiyor:
 iki yerde iki farkli gruplama olsaydi biri sessizce eskir ve fark edilmezdi.
 
+`diger` bir sinif DEGIL
+-----------------------
+`diger` esigi rahatca geciyor (38 kutu) ama kumeye girmiyor. Icinde 4.90 m
+yukseklik tahdidi, mavi mecburi yon dairesi, iki yonlu yol levhasi ve kenardan
+gorunmus bir tabela var; ortak gorsel hicbir sey yok. Onu bir sinif diye
+ogretmek, asagida reddedilen hatanin ta kendisi olurdu.
+
+Desteklenen siniflarin disinda kalan levhalar icin dogru mekanizma cop sinifi
+degil GUVEN ESIGI: model hicbirine yeterince benzetemiyorsa "bilmiyorum"
+demeli. Esigin nerede durdugu olculebilir; cop sinifinin ne ogrendigi
+olculemez.
+
 Az ornekli siniflar `diger`e DUSURULMUYOR
 -----------------------------------------
 On raporda esik 15 idi ve altinda kalanlar icin iki secenek yazilmisti:
@@ -78,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pad", type=float, default=0.15)
     parser.add_argument("--min-side", type=int, default=12)
     parser.add_argument("--min-examples", type=int, default=MIN_EXAMPLES)
+    parser.add_argument("--exclude", nargs="*", default=["diger"],
+                        help="Sinif sayilmayacak etiketler (varsayilan: diger)")
     parser.add_argument("--val", type=float, default=0.2)
     parser.add_argument("--test", type=float, default=0.1)
     parser.add_argument("--gap", type=int, default=DEFAULT_GAP_SECONDS)
@@ -100,11 +114,23 @@ def main(argv: list[str] | None = None) -> int:
             for class_id, _ in read_boxes(path.with_suffix(".txt")):
                 totals[class_id] += 1
 
-    kept = {c for c, n in totals.items() if n >= args.min_examples}
-    dropped = sorted(set(totals) - kept, key=lambda c: -totals[c])
-
     def name_of(class_id: int) -> str:
         return classes[class_id] if class_id < len(classes) else str(class_id)
+
+    kept = {c for c, n in totals.items() if n >= args.min_examples}
+
+    # `diger` esigi gecse bile SINIF DEGIL. Icinde 4.90 m yukseklik tahdidi,
+    # mavi mecburi yon dairesi, iki yonlu yol levhasi ve kenardan gorunmus bir
+    # tabela var - ortak gorsel hicbir sey. Bu klasoru bir sinif diye ogretmek,
+    # az ornekli siniflari `diger`e doldurmakla ayni hata olurdu ve o karar
+    # zaten gerekcesiyle reddedildi.
+    #
+    # Desteklenen sinifin disindaki levhalar icin dogru mekanizma cop sinifi
+    # degil GUVEN ESIGI: siniflandirici hicbirine yeterince benzetemiyorsa
+    # "bilmiyorum" demeli. Esik olculebilir, cop sinifi olculemez.
+    excluded = {c for c in kept if name_of(c) in args.exclude}
+    kept -= excluded
+    dropped = sorted(set(totals) - kept - excluded, key=lambda c: -totals[c])
 
     print(f"{sum(totals.values())} kirpma, {len(totals)} sinif")
     print(f"esik {args.min_examples} ornek -> {len(kept)} sinif destekleniyor\n")
@@ -166,12 +192,27 @@ def main(argv: list[str] | None = None) -> int:
             for c in kept
         )
 
+    def balanced(counts: dict[str, Counter]) -> bool:
+        """Her sinifin egitimdeki ornegi dogrulamadakinin en az iki kati mi?
+
+        `complete` yetmiyor. Onu saglayan ilk tohumda viraj'in 43 ornegi
+        egitimde, 39'u dogrulamadaydi - sinifin neredeyse yarisi olcume gidip
+        ogrenmeye gitmiyordu. Kucuk kumede bu, hem egitimi zayiflatiyor hem
+        dogrulamayi tek sinifin egemenligine sokuyor.
+        """
+        return complete(counts) and all(
+            counts["train"][c] >= 2 * counts["val"][c] for c in kept
+        )
+
     def present(counts: dict[str, Counter]) -> bool:
         return all(counts[s][c] for s in SPLITS for c in kept)
 
     # Tohum SKORA gore degil KAPSAMAYA gore seciliyor. Seed 0 ile viraj test
     # kumesinde hic gorunmuyordu ve diger_uyari'nin dogrulamada egitimden cok
     # ornegi vardi - o bolmeyle olculen dogruluk hicbir sey anlatmazdi.
+    #
+    # Olcut skora bakmadigi icin bu bir "en iyi tohumu sec" ayari degil:
+    # aranan sey dagilimin kullanilabilirligi, sonucun guzelligi degil.
     if args.seed is not None:
         seed, assigned = args.seed, assign(args.seed)
         counts = tally(assigned)
@@ -180,10 +221,18 @@ def main(argv: list[str] | None = None) -> int:
         for candidate in range(args.max_seed):
             trial = assign(candidate)
             trial_counts = tally(trial)
-            if complete(trial_counts):
+            if balanced(trial_counts):
                 seed, assigned, counts = candidate, trial, trial_counts
-                level = "her sinif uc bolumde de var, cogunlugu egitimde"
+                level = "her sinif uc bolumde de var, egitim >= 2x dogrulama"
                 break
+        if seed is None:
+            for candidate in range(args.max_seed):
+                trial = assign(candidate)
+                trial_counts = tally(trial)
+                if complete(trial_counts):
+                    seed, assigned, counts = candidate, trial, trial_counts
+                    level = "her sinif uc bolumde de var, cogunlugu egitimde"
+                    break
         if seed is None:
             for candidate in range(args.max_seed):
                 trial = assign(candidate)
