@@ -105,7 +105,8 @@ def print_report(report: dict) -> float:
     correct = sum(matrix[i][i] for i in range(len(names)))
 
     width = max(len(n) for n in names) + 2
-    header = f"{'sinif':<{width}}{'ornek':>7}{'dogru':>7}{'duyarlik':>10}"
+    header = (f"{'sinif':<{width}}{'ornek':>7}{'dogru':>7}"
+              f"{'duyarlik':>10}{'kesinlik':>10}")
     print(f"\n{header}")
     print("-" * len(header))
     duyarliklar = []
@@ -114,9 +115,15 @@ def print_report(report: dict) -> float:
         if not n:
             continue
         recall = matrix[i][i] / n
+        # Kesinlik: bu sinifi tahmin ettiklerinin kaci gercekten oydu.
+        # Duyarlik tek basina eksik - hicbir sinifi kacirmayip her seye
+        # "yaya_gecidi_uyari" diyen model o sinifta 1.000 duyarlik alir.
+        tahmin = sum(matrix[j][i] for j in range(len(names)))
+        precision = matrix[i][i] / tahmin if tahmin else float("nan")
         duyarliklar.append(recall)
         isaret = "" if recall >= 0.5 else "   <- yarinin altinda"
-        print(f"{name:<{width}}{n:>7}{matrix[i][i]:>7}{recall:>10.3f}{isaret}")
+        print(f"{name:<{width}}{n:>7}{matrix[i][i]:>7}"
+              f"{recall:>10.3f}{precision:>10.3f}{isaret}")
     print("-" * len(header))
     print(f"{'GENEL':<{width}}{total:>7}{correct:>7}{correct / total:>10.3f}")
     if duyarliklar:

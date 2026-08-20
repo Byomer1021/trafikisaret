@@ -40,7 +40,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 
 DETECTOR = ROOT / "runs" / "det_960" / "weights" / "best.pt"
-CLASSIFIER = ROOT / "runs" / "cls_128" / "weights" / "best.pt"
+CLASSIFIER = ROOT / "runs" / "cls_224" / "weights" / "best.pt"
 
 #: Siniflandirici bu olasiligin altinda kalirsa levha "?" olarak isaretlenir.
 #: Dokuz sinif var, yani rastgele tahmin 0.11; esik bunun cok uzerinde

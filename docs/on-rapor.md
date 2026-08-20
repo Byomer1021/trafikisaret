@@ -159,11 +159,18 @@ Hata analizi, README, demo. **Çıktı:** sunuma hazır proje.
 
 ## 7. Başarı kriterleri
 
-- [ ] Veri seti dağılımı raporlanmış, sınıf dengesizliği açıkça gösterilmiş
-- [ ] Tespit modeli mAP ile ölçülmüş, ayrı bir test kümesinde
-- [ ] Sınıflandırıcı sınıf başına precision/recall ile raporlanmış
-- [ ] Hangi sınıfların desteklenmediği ve neden, açıkça yazılmış
-- [ ] Karışıklık matrisi ve hata analizi mevcut
+- [x] Veri seti dağılımı raporlanmış, sınıf dengesizliği açıkça gösterilmiş
+- [x] Tespit modeli mAP ile ölçülmüş, ayrı bir test kümesinde
+- [x] Sınıflandırıcı sınıf başına precision/recall ile raporlanmış
+- [x] Hangi sınıfların desteklenmediği ve neden, açıkça yazılmış
+- [x] Karışıklık matrisi ve hata analizi mevcut
+
+**Ek kriter, sonradan eklendi:** ölçümün kendisinin doğru olduğu gösterilmiş.
+Bu proje boyunca dört ayrı sessiz hata metrikleri bozdu (bölme sızıntısı,
+görülmüş kareyle karşılaştırma, karar verilmemiş karenin negatif sayılması,
+değerlendirmede tanınmayan sınıfın doğru sayılması). Hiçbiri hata mesajı
+üretmedi. Model eğitmek kolay kısımdı; sayıların yalan söylememesini sağlamak
+işin büyük bölümünü aldı ve gösterilmeye değer olan da o.
 
 **Bu projede mAP anlamlı** — ilk projede olmadığı için değil, burada gerçekten
 model eğitildiği için. Metriğin uygun olup olmadığı projeye göre değişir ve iki
