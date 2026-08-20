@@ -23,7 +23,7 @@ ayni isaretin bir gorunumu egitimde digeri dogrulamada olursa metrik sisirilir.
 Bunu `scripts/split_dataset.py` uygulayacak.
 
 Kullanim:
-    python scripts/expand_frames.py --videos "C:/Users/OmerCan/Videos"
+    python scripts/expand_frames.py --videos "C:/Users/<kullanici>/Videos"
     python scripts/expand_frames.py --videos <klasor> --window 3 --step 1.0
 """
 
