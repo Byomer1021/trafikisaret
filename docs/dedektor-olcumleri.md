@@ -1,0 +1,152 @@
+# Dedektör Ölçümleri
+
+Aşama 1 (sınıf bağımsız işaret dedektörü) üzerinde yapılan ölçümlerin kaydı.
+Buradaki amaç sonucu güzel göstermek değil, **hangi müdahalenin ne kazandırdığını
+ayırmak** — çünkü ikisi bu projede aynı şey çıkmadı.
+
+---
+
+## 1. Çözünürlük: kazanç çıkarımda, eğitimde değil
+
+İlk model 640 pikselde eğitildi. Aynı ağırlıkla, aynı test kümesinde, yalnızca
+**çıkarım** çözünürlüğü değiştirilerek ölçüldü (17 kare, 29 kutu, eşik 0.05):
+
+| çıkarım | bulunan | duyarlık |
+|---|---|---|
+| 640 (eğitim çözünürlüğü) | 11 / 29 | 0.379 |
+| **960** | **21 / 29** | **0.724** |
+| 1280 | 13 / 29 | 0.448 |
+
+Kutu medyanı 39×33 piksel. 1920 genişlikteki kare 640'a ölçeklenince levha ağın
+girdisinde ~13 piksele iniyor ve dedektörün çözebileceği sınırın altına giriyor;
+960'ta ~20 piksel kalıyor.
+
+**1280'in daha kötü çıkması bu bulguyu ölçüm yapan şey.** "Büyük her zaman daha
+iyi" olsaydı 1280 en iyisi olurdu. Eğitim çözünürlüğünden fazla uzaklaşınca
+özellikler artık öğrenilene benzemiyor. Optimum var ve ölçmeden bulunmuyor.
+
+---
+
+## 2. Sızıntı: sayı şişmedi, anlamsızlaştı
+
+Veri seti ikiye katlanınca yeniden bölündü. `split_dataset.py` çıktı
+klasörlerine yazıyordu ama **önce silmiyordu**; önceki bölmede doğrulamada olan
+bir kare yenisinde eğitime geçince eski kopyası yerinde kaldı.
+
+```
+bölme betiğinin dediği : train 424 / val 103 / test  65
+klasörlerde gerçekte   : train 470 / val 155 / test  81
+train ∩ val  : 66 kare
+train ∩ test : 34 kare
+```
+
+O bölmeyle eğitilen koşu mAP50 **0.694** bildirdi. Temiz bölmeyle yeniden
+eğitilince **0.726** çıktı — yani **daha yüksek**.
+
+Bu, sezginin tersi ve dersi tam da bu: kirlenme sayıyı mutlaka şişirmez,
+**anlamsız kılar**. İki koşu farklı doğrulama kümelerinde ölçüldüğü için (173
+kutuya karşı 115) karşılaştırma zaten hiçbir yönde geçerli değildi. "Sızıntı
+varsa sonuç iyimserdir" diye düşünüp kirli sayıyı üst sınır saymak da hata
+olurdu.
+
+Kusur `tests/test_split.py` ile teste bağlandı. Kirli koşu `runs/det_960_KIRLI`
+altında duruyor; silmek yerine dürüst olanın yanında bırakıldı.
+
+---
+
+## 3. 640 ile 960 eğitimi: ana metrikte fark yok
+
+İki modeli karşılaştırmanın tek dürüst yolu, **ikisinin de eğitiminde hiç
+bulunmayan** karelerde ölçmek. `det_640` ilk turun karelerinde eğitildi, yani
+mevcut test kümesinin %51'ini görmüş olabilir. Kalan 32 kare (39 kutu) ikisi
+için de temiz:
+
+| model | eğitim | mAP50 | mAP50-95 | kesinlik | duyarlık |
+|---|---|---|---|---|---|
+| det_640 | 207 kare, 193 kutu, 640 px | 0.622 | 0.278 | 0.743 | 0.666 |
+| det_960 | 424 kare, 363 kutu, 960 px | 0.623 | 0.298 | 0.818 | 0.575 |
+
+**mAP50 aynı: 0.622'ye karşı 0.623.** Veriyi ikiye katlamak ve çözünürlüğü
+yükseltmek — 3.3 saat CPU — ana metriği kıpırdatmadı. Değişen şey dengenin
+yeri: 960 daha az yanlış pozitif üretiyor (kesinlik 0.74 → 0.82), karşılığında
+daha az levha buluyor (duyarlık 0.67 → 0.58).
+
+Aynı karelerde `det_640`'ın **görmüş olabileceği** eski karelere bakınca fark
+çarpıcı: duyarlık 0.714'e karşı 0.343. Bu, `det_640`'ın üstünlüğü değil
+**ezberi**. Kirli karşılaştırma yapılsaydı yanlış model seçilirdi.
+
+### Ne anlama geliyor
+
+Ölçülebilir kazancın tamamı **çıkarımı 960'ta çalıştırmaktan** geldi. Eğitimi
+960'a taşımak ve veriyi ikiye katlamak ek bir şey vermedi. Muhtemel sebep,
+darboğazın artık çözünürlük ya da veri miktarı değil **model kapasitesi**
+olması — yolov8n 3 milyon parametreli en küçük model.
+
+### Uyarı
+
+39 kutu. Bu büyüklükte 0.622 ile 0.623 arasındaki fark da, 27 ile 26 bulunan
+kutu arasındaki fark da gürültü. Tablodan çıkarılabilecek tek sağlam sonuç
+"belirgin bir kazanç yok" — "960 kesinlikle daha iyi/kötü" değil.
+
+---
+
+## 4. Ön-işaretleme eşiği
+
+Öneri üretirken hataların maliyeti simetrik değil: kaçırılan levhayı insan
+sıfırdan çizer, fazla kutuyu bir tuşla siler. Bu yüzden eşik düşük tutuluyor.
+
+Bastırma (NMS) eşiği 0.7'den 0.45'e çekildi — aynı levhanın üstüne üç kutu
+düşmesini engelliyor:
+
+| NMS | duyarlık | fazla kutu/kare |
+|---|---|---|
+| 0.70 | 0.655 | 0.47 |
+| 0.45 | 0.655 | 0.35 |
+| 0.30 | 0.655 | 0.35 |
+
+Duyarlık değişmiyor, gereksiz kutu üçte bir azalıyor.
+
+### Önerilerin kalitesi: nerede ölçüldüğü belirleyici
+
+İlk gözden geçirme turunda 43 önerinin ancak 10'u gerçek levhaydı ve bu
+"model çöp üretiyor" gibi göründü. Ama o tur **zaten "işaret yok" diye
+işaretlenmiş** karelerde yapılmıştı; orada modelin her isabeti tanım gereği
+hata adayıydı. Taze görüntüde ölçülünce: modelin işaret ettiği 216 karenin
+150'sinde gerçek levha vardı.
+
+Aynı model, aynı eşik, iki farklı sayı. Fark modelde değil, kesitte.
+
+---
+
+## 5. Modelin gerçekten öğrendiği şey
+
+Yanlış pozitiflere bakmak, metrikten daha çok şey anlatıyor. Model şunlara kutu
+attı: Redbull logosu, Shell tabelası, kırmızı "MO" ve "940" yazıları,
+McDonald's M'i, bir aracın stop lambası, servis aracındaki "OKUL TAŞITI"
+yazısı, altın rengi lokanta tabelası.
+
+Yani öğrendiği şey henüz "trafik işareti" değil, **"kırmızı kontrastlı
+dikdörtgen"**. Bu, projenin ilk haftasında renk/şekil sezgiselini çökerten
+hatanın aynısı (200 karenin 196'sı işaretlenmişti).
+
+Bunun negatif örnek azlığı olmadığı ölçüldü: modelin yanlışlıkla ateşlediği 31
+karenin **23'ü zaten eğitim kümesinde negatif örnekti**. Model onlara bakmış,
+"burada levha yok" denmiş, yine de ateşliyor. Daha fazla negatif eklemek bu
+sorunu çözmez.
+
+---
+
+## 6. Modelin göremediği levhalar
+
+Modelin hiç kutu önermediği karelerden rastgele 100 tanesi elle gözden
+geçirildi: **95'i gerçekten boştu, 5'inde levha vardı** (6 kutu).
+
+İki yönü de önemli:
+
+- Kare düzeyinde eleme sağlam. Önerisiz kareleri atlamak pervasızlık değil.
+- Ama her 20 kareden birinde modelin göremediği bir levha var. Yalnızca
+  önerili kareler etiketlenseydi veri seti "modelin zaten bulabildiği
+  levhalar"a dönüşür, körlük bir sonraki eğitime yazılır ve **ölçüm bunu
+  göstermezdi** — aynı körlük hem tahminde hem "gerçek"te bulunacağı için.
+
+Bu yüzden etiketleme kuyruğu ikiye ayrıldı ve rastgele örneklem korundu.
