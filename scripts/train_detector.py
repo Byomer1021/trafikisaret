@@ -43,11 +43,39 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PATIENCE = 30
 
 
+def archive_previous(run: Path) -> Path | None:
+    """Onceki kosuyu arsive tasir ve klasoru bos birakir.
+
+    Ultralytics `exist_ok=True` ile ayni klasore yaziyor ama TEMIZLEMIYOR.
+    Zarar iki turlu: onceki kosunun agirliklari geri donulmez sekilde ezilir,
+    ve ustune yazilmayan ciktilar (grafikler, karisiklik matrisi, eski
+    train_batch gorselleri) yerinde kalip yeni kosuya aitmis gibi gorunur.
+    Ikincisi daha sinsi - dosya tarihine bakmayan biri eski bir grafigi yeni
+    sonuc sanir.
+
+    Ayni kusurun bolme betiklerindeki hali gercekten zarar vermisti: 66 kare
+    hem egitimde hem dogrulamada bulunmustu (bkz. tests/test_split.py). Burada
+    bir kez de agirlik kaybedildi ve elle kurtarildi. Artik temizlenerek
+    yaziliyor ve eski kosu atilmiyor, arsive kaldiriliyor.
+    """
+    if not run.exists():
+        return None
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    target = run.parent / "_arsiv" / f"{run.name}_{stamp}"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    run.rename(target)
+    return target
+
+
 def train_one(
     data: Path, imgsz: int, epochs: int, model_name: str, device: str,
     patience: int, run_name: str, batch: int = 8,
 ) -> dict:
     from ultralytics import YOLO
+
+    arsiv = archive_previous(ROOT / "runs" / run_name)
+    if arsiv:
+        print(f"onceki kosu arsivlendi -> {arsiv.relative_to(ROOT)}")
 
     model = YOLO(model_name)
     started = time.perf_counter()
