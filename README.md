@@ -19,8 +19,8 @@ python scripts/detect_signs.py video.mkv --start 60 --end 90
 Aşama 1 **sınıf bağımsız** bir dedektör kareden kutuları çıkarıyor, Aşama 2 her
 kırpmayı sınıflandırıyor. Emin olamadığında `?` diyor.
 
-Bölünmenin sebebi veri: 552 kutu 23 etikete dağılınca dedektör için
-kullanılamaz hale geliyor (sınıf başına ortalama 24, en incesi 3). Tek sınıfta
+Bölünmenin sebebi veri: 717 kutu 23 etikete dağılınca dedektör için
+kullanılamaz hale geliyor (sınıf başına ortalama 31, en incesi 3). Tek sınıfta
 toplanınca **hepsi** dedektörü besliyor, sınıf ayrımı da her kutunun başlı
 başına bir örnek olduğu kırpma problemine kalıyor.
 
@@ -29,24 +29,25 @@ başına bir örnek olduğu kırpma problemine kalıyor.
 ## Veri
 
 Üç dashcam kaydından (Maltepe 75 dk, İstanbul yağmur 19 dk, İstanbul gece
-26 dk) 778 kare çıkarıldı, 592'si işlendi.
+26 dk) 1179 kare çıkarıldı, 787'si işlendi.
 
 | | |
 |---|---|
-| Etiketli kutu | **552** |
-| İşlenmiş kare | 592 (133 kutulu, ~145'i negatif örnek) |
+| Etiketli kutu | **717** |
+| İşlenmiş kare | 787 |
+| Kaynak dağılımı | maltepe 452, yağmur 163, gece 102 |
 | Kullanılan etiket | 23 |
-| 15 örnek eşiğini geçen | 10 |
-| Sınıflandırıcıda desteklenen | 9 |
+| 15 örnek eşiğini geçen | 15 |
+| Sınıflandırıcıda desteklenen | 14 |
 
-Dağılım son derece dengesiz ve bu gizlenmiyor: `yaya_gecidi_uyari` 108 kutu,
+Dağılım son derece dengesiz ve bu gizlenmiyor: `yaya_gecidi_uyari` 134 kutu,
 `hastane` 3. Eşiğin altında kalan sınıflar `diger`e **doldurulmadı** —
 görsel olarak alakasız levhaları tek etikete koymak sınıflandırıcıya çelişki
 öğretir. Desteklenmiyorlarsa bu yazılıyor.
 
-`diger` de sınıf sayılmıyor. 38 kutuyla eşiği rahat geçiyor ama içinde 4.90 m
-yükseklik tahdidi, mavi mecburi yön dairesi ve iki yönlü yol levhası var; ortak
-görsel hiçbir şeyleri yok.
+`diger` de sınıf sayılmıyor. Eşiği rahat geçiyor ama içinde 4.90 m yükseklik
+tahdidi, mavi mecburi yön dairesi ve iki yönlü yol levhası var; ortak görsel
+hiçbir şeyleri yok — büyüdükçe daha da karışık hale gelen bir klasör.
 
 **Görüntüler depoda yok** (plaka ve yüz içeriyor), etiketler var.
 
@@ -75,48 +76,58 @@ Ayrıntı ve uyarılar: [docs/dedektor-olcumleri.md](docs/dedektor-olcumleri.md)
 
 ### Aşama 2 — sınıflandırıcı
 
-9 sınıf, `yolov8n-cls`, 275 eğitim kırpması. Giriş çözünürlüğü ölçüldü:
+14 sınıf, `yolov8n-cls`, 404 eğitim kırpması. Giriş çözünürlüğü yine ölçüldü ve
+sonuç bir önceki turdan **farklı** çıktı:
 
-| giriş | doğruluk (val) | dakika |
-|---|---|---|
-| 64 | 0.938 | 2.1 |
-| 128 | 0.950 | 2.6 |
-| **224** | **0.963** | 3.7 |
+| giriş | doğruluk (val) | sınıf ortalaması | dakika |
+|---|---|---|---|
+| **128** | 0.932 | **0.898** | 4.5 |
+| 224 | 0.932 | 0.872 | 7.3 |
 
-Kırpmalar ~45×38 piksel; 224'e büyütmek bilgi eklemiyor ama önceden eğitilmiş
-omurganın beklediği ölçeğe getiriyor ve ölçülebilir fark yaratıyor.
+9 sınıflı turda 224 kazanıyordu (0.963'e karşı 0.950). Sınıf sayısı ve veri
+artınca üstünlük kayboldu, hatta sınıf ortalamasında 128 öne geçti. Aynı
+ayarın iki turda iki farklı cevabı olması, bir kez ölçüp sabitlemenin neden
+yetmediğini gösteriyor.
 
-**Test kümesi** (model seçiminde hiç kullanılmadı), 40 kırpma:
+**Test kümesi** (model seçiminde hiç kullanılmadı), 64 kırpma, taban 0.250:
 
 | sınıf | örnek | duyarlık | kesinlik |
 |---|---|---|---|
-| yaya_gecidi_uyari | 15 | 0.933 | 1.000 |
-| viraj | 7 | 1.000 | 1.000 |
-| hiz_siniri | 4 | 1.000 | 1.000 |
-| kasisli_yol | 4 | 1.000 | 1.000 |
-| dur | 3 | 1.000 | 1.000 |
-| diger_uyari | 3 | 1.000 | 0.750 |
-| yol_ver | 2 | 1.000 | 1.000 |
-| duraklama_park_yasak | 1 | 1.000 | 1.000 |
-| ileri_mecburi | 1 | 1.000 | 1.000 |
-| **GENEL** | **40** | **0.975** | |
+| yaya_gecidi_uyari | 16 | 1.000 | 1.000 |
+| dur | 9 | 1.000 | 1.000 |
+| yol_ver | 5 | 1.000 | 1.000 |
+| duraklama_park_yasak | 5 | 1.000 | 1.000 |
+| diger_uyari | 5 | 1.000 | 1.000 |
+| ileri_mecburi | 5 | **0.600** | 1.000 |
+| girisi_olmayan_yol | 4 | 1.000 | 1.000 |
+| hiz_siniri | 4 | 1.000 | 0.800 |
+| u_donusu_yasak | 3 | **0.667** | 1.000 |
+| viraj | 3 | 1.000 | 1.000 |
+| sola_donulmez | 2 | 1.000 | 1.000 |
+| saga_donulmez | 1 | 1.000 | 1.000 |
+| kasisli_yol | 1 | 1.000 | 1.000 |
+| yonlendirme | 1 | 1.000 | **0.333** |
+| **GENEL** | **64** | **0.953** | |
 
-Taban çizgisi (hep en kalabalık sınıfı söylemek) 0.375. Tek hata: bir yaya
-geçidi levhası `diger_uyari` sanıldı.
+Sınıf ortalaması 0.948. Üç hata var ve üçü de aynı şeyi söylüyor:
 
-**Bu sayı göründüğü kadar güçlü değil ve sebebi önemli.** 40 kırpma yalnızca
-**~25 ayrı fiziksel levhadan** geliyor — aynı levhanın farklı mesafelerden
-görünümleri tek bir gruba ait ve bölme bunu koruyor, ama ölçümün gerçek
-örneklem büyüklüğü kırpma sayısı değil levha sayısı. `duraklama_park_yasak` ve
-`ileri_mecburi` sınıflarında test kümesinde **birer levha** var; "duyarlık
-1.000" orada "o tek levha tanındı" demek, daha fazlası değil.
+```
+1x  u_donusu_yasak  ->  hiz_siniri      (ikisi de kırmızı daire)
+2x  ileri_mecburi   ->  yonlendirme     (ikisi de mavi)
+```
+
+Karışmalar **renk ailesi içinde** kalıyor. Model şekli ve rengi öğrenmiş,
+küçük boyutta piktogram detayında zorlanıyor. `yonlendirme`'nin 0.333 kesinliği
+de bunun aynası: üç kez tahmin edilmiş, ikisi aslında `ileri_mecburi`ymiş.
+
+Paydası bu tur belirgin düzeldi: 64 kırpma **52 ayrı fiziksel levhadan**
+geliyor (önceki turda 40 kırpma / 25 levha). Yine de `saga_donulmez`,
+`kasisli_yol` ve `yonlendirme` sınıflarında test kümesinde birer levha var;
+oradaki 1.000 "o tek levha tanındı" demek.
 
 Dedektörle karşıtlık asıl hikâye: sınıflandırma bu problemde **kolay** —
 kırmızı sekizgen, mavi kare ve sarı üçgen birbirine hiç benzemiyor. Zor olan
-kısım levhayı ticari tabela kalabalığında 39×33 pikselden **bulmak**, ve
-oradaki mAP 0.62.
-
----
+kısım levhayı ticari tabela kalabalığında 39×33 pikselden **bulmak**.
 
 ## Ölçüm disiplini
 
@@ -154,16 +165,23 @@ olmuyor. Model kendi tahminiyle eğitilirse öğrendiği şey veri değil kendi
 önyargısı olur — ve mAP bunu göstermez, çünkü aynı körlük hem tahminde hem
 "gerçek"te bulunur.
 
-Etiketleme kuyruğu **bilerek ikiye ayrıldı**:
+Etiketleme kuyruğu **bilerek ikiye ayrıldı** — her partide, modelin işaret
+ettikleri ve modelin sessizce geçtiklerinden rastgele bir örneklem:
 
-| kuyruk | kare | sonuç |
-|---|---|---|
-| modelin işaret ettiği | 216 | 150'sinde gerçek levha → 258 kutu |
-| modelin görmediğinden rastgele | 100 | 95'i boş, **5'inde levha** |
+| parti | kuyruk | kare | kutulu | kutu |
+|---|---|---|---|---|
+| gündüz | önerili | 216 | 150 | 258 |
+| gündüz | **rastgele** | 100 | **5** | 6 |
+| yağmur + gece | önerili | 96 | 67 | 130 |
+| yağmur + gece | **rastgele** | 100 | **21** | 35 |
 
-İkinci kuyruk olmasaydı veri seti "modelin zaten bulabildiği levhalar"a
-dönüşürdü. Ölçülen kaçırma oranı: her 20 kareden birinde modelin göremediği
-bir levha var.
+Rastgele kuyruk sıkıcı, ve iki turda da en çok şeyi o öğretti. **Kaçırma oranı
+koşula göre dört kattan fazla değişiyor**: gündüzde 100 karenin 5'inde modelin
+göremediği bir levha varken, yağmur ve gecede 21'inde var. O 35 kutu hiçbir
+model destekli yoldan ulaşılamazdı — tanımı gereği modele görünmezler. Sadece
+önerili kuyruk etiketlenseydi hepsi kaybolur, bir sonraki model aynı levhaları
+görmemeye devam eder, **ve ölçüm buna itiraz etmezdi**: aynı körlük hem
+tahminde hem "gerçek"te bulunacağı için doğrulama kümesi de onları içermezdi.
 
 **Modelin gerçekten öğrendiği şey** yanlış pozitiflerden okunuyor: Redbull
 logosu, Shell tabelası, araç stop lambası, servis aracındaki "OKUL TAŞITI"
@@ -208,15 +226,15 @@ Kapsam ve gerekçeler: [docs/on-rapor.md](docs/on-rapor.md).
 ## English
 
 A Turkish traffic sign dataset and recogniser built from my own dashcam
-footage — 552 labelled boxes over 592 reviewed frames, three recordings
+footage — 717 labelled boxes over 787 reviewed frames, three recordings
 covering dry daylight, rain and night.
 
 **Two stages.** A class-agnostic detector finds signs; a classifier names them
-from the crop. The split is forced by the data: 552 boxes across 23 labels is
-useless to a detector, while pooled into one class all 552 feed it, and naming
+from the crop. The split is forced by the data: 717 boxes across 23 labels is
+useless to a detector, while pooled into one class all 717 feed it, and naming
 becomes a crop problem where every box is a whole training sample. The
-classifier supports 9 classes and answers `?` below a confidence threshold
-rather than guessing among them.
+classifier supports 14 classes at 0.953 on held-out crops, and answers `?`
+below a confidence threshold rather than guessing among them.
 
 **The detector result is a negative one, honestly reported.** On 32 frames
 neither model ever trained on, training at 960 px with twice the data scored
@@ -236,7 +254,13 @@ unrecognised class name as a correct prediction. Each is fixed, and the ones
 that could recur silently are under test.
 
 **Labelling was model-assisted but deliberately not model-shaped.** Suggestions
-are never written as labels without a human keystroke, and a random queue of
-frames the model ignored was reviewed alongside the flagged ones — one frame in
-twenty held a sign the model could not see, which is exactly the blind spot
-that would otherwise have been trained in and then hidden from the metric.
+are never written as labels without a human keystroke, and every batch pairs the
+flagged frames with a random sample of the ones the model passed over in
+silence. That second queue is tedious and it taught the most: in daylight 5 of
+100 silent frames held a sign, on wet and dark footage 21 of 100 did. The miss
+rate is four times worse exactly where the model is weakest, and those boxes are
+unreachable by any model-assisted route — invisible to the detector by
+definition. Labelling only the flagged frames would have trained the next model
+to keep ignoring rain and night, and the metric would have agreed with it,
+because a validation set drawn from the same pass would be blind in the same
+place.

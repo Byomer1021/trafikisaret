@@ -2,15 +2,16 @@
 
 Asama 1 sinif bagimsiz dedektor kareden kutulari cikariyor, Asama 2
 siniflandirici her kirpmaya bakip hangi levha oldugunu soyluyor. Bolunmenin
-sebebi veri: 552 kutu 23 sinifa dagilinca dedektor icin kullanilamaz hale
+sebebi veri: yuzlerce kutu 23 sinifa dagilinca dedektor icin kullanilamaz hale
 geliyor, tek sinifta toplaninca hepsi dedektoru besliyor ve sinif ayrimi her
-kutunun basli basina bir ornek oldugu kirpma problemine kaliyor.
+kutunun basli basina bir ornek oldugu kirpma problemine kaliyor. (Kesin sayilar
+README'de; her etiketleme turunda degistigi icin buraya yazilmiyor.)
 
 "Bilmiyorum" bir cevaptir
 ------------------------
-Siniflandirici yalnizca dokuz sinif biliyor; veri setinde 23 etiket var ve
-yolda bunlarin disinda levhalar da bulunuyor. Desteklenmeyen bir levha
-gorunce model yine de dokuz siniftan birini secer - secmek zorundadir. Bu
+Siniflandirici yalnizca esigi gecen siniflari biliyor; veri setinde 23 etiket
+var ve yolda bunlarin disinda levhalar da bulunuyor. Desteklenmeyen bir levha
+gorunce model yine de bildigi siniflardan birini secer - secmek zorundadir. Bu
 yuzden guven esigi var: en yuksek olasilik esigin altindaysa cikti sinif adi
 degil `?` oluyor.
 
@@ -40,11 +41,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 
 DETECTOR = ROOT / "runs" / "det_960" / "weights" / "best.pt"
-CLASSIFIER = ROOT / "runs" / "cls_224" / "weights" / "best.pt"
+CLASSIFIER = ROOT / "runs" / "cls_128" / "weights" / "best.pt"
 
 #: Siniflandirici bu olasiligin altinda kalirsa levha "?" olarak isaretlenir.
-#: Dokuz sinif var, yani rastgele tahmin 0.11; esik bunun cok uzerinde
-#: olmali ki "biliyorum" demesi bir sey ifade etsin.
+#: On dort sinifta rastgele tahmin 0.07; esik bunun cok uzerinde olmali ki
+#: "biliyorum" demesi bir sey ifade etsin.
 DEFAULT_MIN_PROB = 0.50
 
 #: Dedektor esigi. On-isaretlemede dusuk tutuluyordu cunku fazladan kutunun

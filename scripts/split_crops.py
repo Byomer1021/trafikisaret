@@ -18,10 +18,14 @@ iki yerde iki farkli gruplama olsaydi biri sessizce eskir ve fark edilmezdi.
 
 `diger` bir sinif DEGIL
 -----------------------
-`diger` esigi rahatca geciyor (38 kutu) ama kumeye girmiyor. Icinde 4.90 m
+`diger` esigi rahatca geciyor ama kumeye girmiyor - ve tam da bu yuzden
+girmiyor: buyudukce daha da karisik hale gelen bir klasor. Icinde 4.90 m
 yukseklik tahdidi, mavi mecburi yon dairesi, iki yonlu yol levhasi ve kenardan
 gorunmus bir tabela var; ortak gorsel hicbir sey yok. Onu bir sinif diye
 ogretmek, asagida reddedilen hatanin ta kendisi olurdu.
+
+(Kutu sayisi bilincli olarak yazilmiyor: her etiketleme turunda degisiyor ve
+metne gomulen sayi sessizce eskiyor.)
 
 Desteklenen siniflarin disinda kalan levhalar icin dogru mekanizma cop sinifi
 degil GUVEN ESIGI: model hicbirine yeterince benzetemiyorsa "bilmiyorum"
@@ -97,7 +101,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--gap", type=int, default=DEFAULT_GAP_SECONDS)
     parser.add_argument("--seed", type=int, default=None,
                         help="Sabit tohum. Verilmezse kapsama saglayan ilk tohum aranir.")
-    parser.add_argument("--max-seed", type=int, default=300)
+    # Sinif sayisi arttikca dengeli bir bolme daha nadir bulunuyor:
+    # 9 sinifta 44. tohum yetiyordu, 14 sinifta ilk uyan 1521. Arama
+    # ucuz (yalnizca sayim), o yuzden sinir genis tutuluyor - dar birakip
+    # sessizce zayif olcute dusmek daha pahali.
+    parser.add_argument("--max-seed", type=int, default=2000)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
