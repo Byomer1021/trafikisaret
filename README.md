@@ -7,6 +7,13 @@ dedektör ve sınıflandırıcı, ve her sayının nereden geldiğinin kaydı.
 *A Turkish traffic sign dataset and a two-stage recogniser, labelled and
 trained from scratch on my own dashcam footage. English summary below.*
 
+![Üç koşulda boru hattı](docs/demo.jpg)
+
+*Gündüz, yağmur ve gece — aynı model. Araçlar ve yayalar `scripts/make_demo.py`
+tarafından otomatik bulanıklaştırıldı; tespit **orijinal** karede yapıldı,
+bulanıklık yalnızca çizim katmanına uygulandı. Gece karesinde tek işaret
+görünüyor ve bu bilinçli: model orada zayıf ve demo bunu gizlemiyor.*
+
 ---
 
 ## Ne yapıyor
