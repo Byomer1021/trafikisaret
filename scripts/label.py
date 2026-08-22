@@ -222,8 +222,15 @@ class Labeller:
             color = (0, 215, 255) if current else (90, 150, 180)
             self._dashed_rect(view, p1, p2, color, 2 if current else 1)
             if current:
+                # Etiket, 'a'ya basinca NE OLACAGINI yaziyor - secili sinifin
+                # adiyla birlikte. Onceki surumde yalnizca "a=kabul r=red"
+                # yaziyordu ve bir kullanici bunu "model sinifi tahmin etti"
+                # diye okuyup onerilerin cogunu reddetti; sinifin kendi
+                # seciminden geldigini fark etmedi. Kilavuzda yaziyordu ama
+                # insan kilavuzu degil ekrani okuyor.
+                secili = self.classes[self.class_id]
                 cv2.putText(
-                    view, f"oneri {score:.2f}  a=kabul r=red",
+                    view, f"oneri {score:.2f}   [a] -> {secili[:18]}   [r] at",
                     (p1[0], min(view.shape[0] - 4, p2[1] + 16)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA,
                 )
@@ -288,7 +295,8 @@ class Labeller:
         cv2.putText(
             bar,
             "0-9 sinif   w/s sinif gez   z geri al   n/p kare   d isaret yok   "
-            + ("a kabul   r red   t sonraki oneri   " if self.suggest_dir else "")
+            + ("a=kabul(secili sinifla)  r=at  t=sonraki oneri   "
+               if self.suggest_dir else "")
             + "+/- zoom   oklar kaydir   q cik",
             (10, 62), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (135, 135, 145), 1, cv2.LINE_AA,
         )

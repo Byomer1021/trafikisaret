@@ -27,7 +27,7 @@ Model önerisiyle çalışırken (`--suggest`) üç tuş daha:
 
 | Tuş | İş |
 |---|---|
-| `a` | seçili öneriyi **seçili sınıfla** kabul et |
+| `a` | seçili öneriyi **senin seçtiğin sınıfla** kabul et |
 | `r` | seçili öneriyi reddet |
 | `t` | sonraki öneriye geç |
 
@@ -59,6 +59,17 @@ yalnızca komut, sınıf değil.
 `preannotate.py` kesikli sarı kutular üretiyor. Bunlar **etiket değil, tahmin**;
 onaylamadığın hiçbiri diske yazılmaz ve sınıfı her zaman sen veriyorsun —
 dedektör sınıf bağımsız, "burada bir şey var" demekten fazlasını bilmiyor.
+
+**Öneride sınıf bilgisi YOK.** Dedektör sınıf bağımsız; sana yalnızca
+"burada bir şey var" diyor. `a`'ya bastığında kutu **o an senin seçili olan
+sınıfınla** kaydedilir. Yani öneri kutusu doğru levhanın üstündeyse önce
+sınıfı seç, sonra `a`. Kutunun yanındaki yazı zaten hangi sınıfın
+atanacağını gösteriyor.
+
+> İlk kullanımda bu yanlış anlaşıldı: kullanıcı ekrandaki sınıf adını
+> "modelin tahmini" sanıp önerilerin %80'ini reddetti ve kutuları elle
+> çizdi. Veri bozulmadı (elle çizilen kutu daha sıkı çıkıyor) ama iş
+> gereksiz uzadı.
 
 **Önerilere güvenme.** İlk ölçümde 43 önerinin ancak 10'u gerçek levhaydı;
 model Redbull logosuna, Shell tabelasına, araba stop lambasına, servis
