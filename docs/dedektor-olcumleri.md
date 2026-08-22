@@ -133,6 +133,69 @@ gece dahil) 0.343 alıyor. Veri en ince olduğu yerde model en kötü.
 
 ---
 
+## 3c. Ölçüt zorlaşınca sayı düşer — model gerilemeden
+
+Yağmur ve gece verisi eklendikten sonra dedektör yeniden eğitildi (495 kutu,
+öncekinde 363). Kendi test kümesinde **mAP50 0.515**. Bir önceki tur 0.62
+demişti. Bu bir gerileme gibi görünüyor ve değil.
+
+Sebep test kümesinin kendisinin değişmesi: artık kutuların **%35'i yağmur ve
+gece**, önceki turda neredeyse tamamı gündüz maltepe'ydi. Aynı modeli kesitlere
+ayırınca görünüyor:
+
+| kesit | kare | kutu | mAP50 | mAP50-95 | kesinlik | duyarlık |
+|---|---|---|---|---|---|---|
+| gündüz (maltepe) | 45 | 49 | **0.608** | 0.256 | 0.691 | 0.592 |
+| yağmur + gece | 47 | 26 | **0.361** | 0.239 | 0.564 | 0.385 |
+| toplam | 92 | 75 | 0.515 | 0.238 | 0.677 | 0.532 |
+
+Gündüzde 0.608 — önceki turun gündüz ölçümü olan 0.623 ile aynı sayılır.
+Model orada ne kazandı ne kaybetti. Düşüşün tamamı, kümeye kendisinden çok
+daha zor bir kesit girmesinden geliyor.
+
+Bunu görmeden bakan biri "veri iki katına çıktı, model kötüleşti" derdi.
+Doğrusu şu: **ölçüt dürüstleşti.** Önceki 0.62, modelin kolay koşullardaki
+halini bütün performansı sanmaktı. Yağmur ve gece verisi eklenmeden önce o
+zayıflık ölçülemiyordu bile.
+
+Ve zayıflık duruyor: 195 yağmur/gece kutusuyla eğitilmiş olmasına ragmen o
+kesitte 0.361. Veri yardım etti ama açığı kapatmadı.
+
+### Üç modelin karşılaştırması, ve neden zor
+
+`det_640`, `det_960 v1` ve `det_960 v2` farklı bölmelerde eğitildi, yani
+karşılaştırma ancak **üçünün de eğitiminde bulunmayan** karelerde geçerli.
+O kesit git geçmişinden bulunuyor: son etiketleme turunda eklenen etiketler,
+tanımı gereği eski modellere görünmemişti.
+
+| model | eğitim | kare | kutu | mAP50 | kesinlik | duyarlık |
+|---|---|---|---|---|---|---|
+| det_640 | 193 kutu, 640 px | 31 | 21 | 0.345 | 0.446 | 0.333 |
+| det_960 v1 | 363 kutu, 960 px | 31 | 21 | 0.411 | 0.893 | 0.333 |
+| det_960 v2 | 495 kutu, 960 px | 31 | 21 | 0.396 | 0.540 | **0.429** |
+
+Daha geniş kesitte (doğrulama da dahil, 63 kare / 50 kutu — ama `val` v2'nin
+checkpoint seçiminde kullanıldığı için onu hafifçe kayırır):
+
+| model | mAP50 | kesinlik | duyarlık |
+|---|---|---|---|
+| det_640 | 0.443 | 0.531 | 0.431 |
+| det_960 v1 | 0.450 | 0.851 | 0.420 |
+| det_960 v2 | **0.509** | 0.666 | **0.480** |
+
+v2 iki kesitte de en yüksek duyarlığı veriyor ve geniş kesitte mAP50'de de
+önde. Yön doğru: daha fazla veri, daha çok levha buluyor.
+
+**Ama bu tablo bir iddiayı taşıyamaz.** 21 ve 50 kutuda 0.396 ile 0.411
+arasındaki fark birkaç kutu demek. Söylenebilecek tek şey "yön olumlu";
+"v2 daha iyidir" değil.
+
+Bu, projenin **kendi test kümesinin çözünürlük sınırına** dayandığı üçüncü
+ölçüm. Bundan sonraki her model karşılaştırması, karşılaştırmanın kendisi için
+ayrılmış daha büyük bir kümeye ihtiyaç duyacak.
+
+---
+
 ## 4. Ön-işaretleme eşiği
 
 Öneri üretirken hataların maliyeti simetrik değil: kaçırılan levhayı insan

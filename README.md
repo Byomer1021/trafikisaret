@@ -57,22 +57,38 @@ hiçbir şeyleri yok — büyüdükçe daha da karışık hale gelen bir klasör
 
 ### Aşama 1 — dedektör
 
-İki modelin de eğitiminde **hiç bulunmayan** 32 kare, 39 kutu:
+`yolov8n`, 960 px, 495 eğitim kutusu. Ayrılmış test kümesinde (92 kare, 75
+kutu) **mAP50 0.515**. Ama bu tek sayı iki farklı gerçeği gizliyor:
 
-| model | eğitim | mAP50 | mAP50-95 | kesinlik | duyarlık |
-|---|---|---|---|---|---|
-| det_640 | 207 kare, 193 kutu, 640 px | 0.622 | 0.278 | 0.743 | 0.666 |
-| det_960 | 424 kare, 363 kutu, 960 px | 0.623 | 0.298 | 0.818 | 0.575 |
+| kesit | kare | kutu | mAP50 | duyarlık |
+|---|---|---|---|---|
+| gündüz | 45 | 49 | **0.608** | 0.592 |
+| yağmur + gece | 47 | 26 | **0.361** | 0.385 |
+| toplam | 92 | 75 | 0.515 | 0.532 |
 
-Veriyi ikiye katlamak ve 960'ta eğitmek ana metriği kıpırdatmadı. Ölçülebilir
-kazancın tamamı başka yerden geldi: **640'ta eğitilen modeli 960'ta
-çalıştırmak** duyarlığı 0.379'dan 0.724'e çıkardı, hiçbir şey eğitmeden.
-1280'de tekrar düşüyor (0.448) — optimum var ve ölçmeden bulunmuyor.
+**Bir önceki tur 0.62 demişti ve bu bir gerileme değil.** Test kümesinin
+kendisi zorlaştı: kutuların %35'i artık yağmur ve gece, önceki turda neredeyse
+tamamı gündüzdü. Aynı koşulda model aynı yerde duruyor (0.608'e karşı 0.623).
+Düşüşün tamamı ölçütün dürüstleşmesinden geliyor — önceki 0.62, modelin kolay
+koşullardaki halini bütün performansı sanmaktı, ve o zayıflık yağmur/gece
+verisi eklenmeden **ölçülebilir bile değildi**.
 
-Boru hattı `det_960` kullanıyor: eşit mAP'te daha az yanlış pozitif üretiyor,
-demo için doğru takas.
+Çözünürlük bulgusu, kazancın nereden geldiğini ayırıyor: 640'ta eğitilen modeli
+960'ta **çalıştırmak** duyarlığı 0.379'dan 0.724'e çıkardı, hiçbir şey
+eğitmeden. 1280'de tekrar düşüyor (0.448) — optimum var ve ölçmeden bulunmuyor.
+Eğitimi 960'a taşımak buna ek bir şey vermedi.
 
-Ayrıntı ve uyarılar: [docs/dedektor-olcumleri.md](docs/dedektor-olcumleri.md).
+Darboğaz kapasite değil: kayıp eğrilerinde eğitim kaybı düşerken doğrulama
+düzleşiyor ve fark 0.01'den 0.50'ye açılıyor — ezberleme deseni. Daha büyük bir
+model bunu hızlandırırdı, düzeltmezdi. O yüzden `yolov8s` denenmedi.
+
+Modeller arası karşılaştırma, üçünün de eğitiminde bulunmayan karelerde
+yapılabiliyor ve orada yalnızca 21-50 kutu kalıyor: yön olumlu (v2 her iki
+kesitte de en yüksek duyarlığı veriyor) ama bu büyüklük bir iddiayı taşımıyor.
+Proje **kendi test kümesinin çözünürlük sınırına** dayandı.
+
+Ayrıntı, tablolar ve uyarılar:
+[docs/dedektor-olcumleri.md](docs/dedektor-olcumleri.md).
 
 ### Aşama 2 — sınıflandırıcı
 
