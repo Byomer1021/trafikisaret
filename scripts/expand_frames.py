@@ -16,11 +16,10 @@ Bu, sinif basina ornegi cogaltmanin en verimli yolu:
   yeni olcegine tasiyorsun.
 - Bos kare israfi yok - bu karelerde isaret oldugu neredeyse kesin.
 
-Bedeli durustce: uretilen ornekler bagimsiz degil. Ayni levhanin farkli
-mesafeden gorunumleri, farkli levhalar kadar bilgi tasimaz. Bu yuzden
-egitim/dogrulama ayrimi KARE bazinda degil, KAYNAK AN bazinda yapilmali -
-ayni isaretin bir gorunumu egitimde digeri dogrulamada olursa metrik sisirilir.
-Bunu `scripts/split_dataset.py` uygulayacak.
+Bedeli: uretilen ornekler bagimsiz degil. Ayni levhanin farkli mesafeden
+gorunumleri, farkli levhalar kadar bilgi tasimaz. Bir gorunum egitimde digeri
+olcumde olursa sayi siser. Bunu `scripts/make_folds.py` onluyor: ayni levhayi
+gosteren butun kareler ayni katta kaliyor.
 
 Kullanim:
     python scripts/expand_frames.py --videos "C:/Users/<kullanici>/Videos"

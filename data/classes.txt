@@ -1,7 +1,8 @@
-# Baslangic sinif listesi - KESIN DEGIL.
-# Etiketleme bitince dagilima bakilip asgari ornek esigi (15) uygulanacak;
-# altinda kalanlar "diger"e dusecek ya da desteklenmedigi yazilacak.
-# Yeni sinif gerekirse sona eklenir; numaralar DEGISMEZ.
+# Numaralar DEGISMEZ, yeni sinif sona eklenir.
+# Ilk 25'i etiketlemeye baslarken yazilan liste. Sonrakiler etiketler gozden
+# gecirilirken eklendi, cunku goruntusu farkli levhalar ayni adla isaretlenmisti.
+# Son ucu (engel_isareti, pano, belirsiz) ve yonlendirme puanlanmaz, bkz.
+# docs/etiketleme-kilavuzu.md.
 dur
 yol_ver
 girisi_olmayan_yol
@@ -27,3 +28,14 @@ hastane
 durak
 yonlendirme
 diger
+yaya_gecidi
+yandan_gidiniz
+ileri_ve_yana_mecburi
+tek_yon
+iki_yonlu_yol
+kasis_paneli
+viraj_paneli
+ana_yol
+engel_isareti
+pano
+belirsiz
