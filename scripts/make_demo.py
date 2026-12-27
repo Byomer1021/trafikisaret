@@ -1,24 +1,17 @@
-"""README icin demo gorseli uretir - plakalar ve yuzler bulaniklastirilmis.
+"""README'deki demo gorselini uretir. Araclar ve insanlar bulaniklastirilmis.
 
-Depo goruntu kabul etmiyor cunku karelerde plaka ve yuz var. Tek bir demo bunun
-istisnasi degil: mahremiyet adimi ELLE degil KODLA yapiliyor, boylece hangi
-bolgelerin neden bulaniklastirildigi denetlenebilir ve demo yeniden
-uretilebilir kaliyor.
+Depoda goruntu yok, cunku karelerde plaka ve yuz var. Demo bu kuralin disinda
+degil: gizleme elle degil kodla yapiliyor, yani hangi bolgenin neden kapandigi
+denetlenebilir ve gorsel yeniden uretilebilir.
 
-Bulaniklastirma hazir COCO modeliyle
-------------------------------------
-Koordinatlari elle yazmak kirilgan olurdu: kare degisince gecersizlesir ve
-kimse fark etmez. Bunun yerine stok `yolov8n` (COCO) araclari ve insanlari
-buluyor, o kutular bulaniklastiriliyor. Cömert davraniliyor - plakayi degil
-butun araci kapatiyor - cunku burada yanlis tarafta hata yapmanin maliyeti
-cirkin bir demodan cok daha yuksek.
+Hazir COCO modeli araclari ve insanlari buluyor, kutunun tamami bulaniklasiyor.
+Plakayi tek basina kapatmak daha zarif olurdu ama kacirmanin bedeli cirkin bir
+demodan agir.
 
-Boru hatti ORIJINAL karede calisiyor
-------------------------------------
-Onemli ayrinti: isaret tespiti bulaniklastirilmamis goruntude yapiliyor,
-kutular sonra bulanik kopyanin uzerine ciziliyor. Tersi yapilsaydi demo,
-modelin gercekte gormedigi bir goruntudeki davranisini gosterirdi - yani
-modeli oldugundan farkli tanitirdi. Bulaniklik bir sunum katmani, girdi degil.
+Cizilen cevaplar o kareyi egitimde hic gormemis modellerin (bes kattan kendi
+kati), `results/named_detections.csv` dosyasindan okunuyor. Yayimlanan agirliklar
+butun karelerle egitildi, onlarla cizilen bir demo ezberi gosterirdi. Modeller
+bulaniklastirilmamis kareyi gordu, kutular sonra ciziliyor.
 
 Kullanim:
     python scripts/make_demo.py
@@ -33,143 +26,69 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
+from detect_signs import CONF, DARK, Sign, draw, read_image, write_image
+from evaluate import together
+from metrics import ROOT, read_csv, source_of
+from train_classifier import OTHER
 
-#: COCO siniflari: insan ve butun arac turleri.
-GIZLENECEK = {0, 1, 2, 3, 5, 7}  # person, bicycle, car, motorcycle, bus, truck
-
-#: Demoya girecek kareler - her kosuldan biri. Yalnizca en iyi kareyi
-#: koymak, README'nin elestirdigi seyin ta kendisi olurdu; gece karesi
-#: modelin zorlandigi yeri gosteriyor ve bilincli olarak duruyor.
-VARSAYILAN = ["maltepe_01711", "istabul_yagmur_00735", "istanbul_gece_01425"]
-
-BASLIK = {
-    "maltepe": "gunduz",
-    "istabul_yagmur": "yagmur",
-    "istanbul_gece": "gece",
-}
+#: COCO siniflari: insan, bisiklet, otomobil, motosiklet, otobus, kamyon.
+HIDE = [0, 1, 2, 3, 5, 7]
+#: Her kosuldan bir kare. v1'in demosuyla ayni kareler, yani ikisi yan yana konabilir.
+FRAMES = ["maltepe_01711", "istabul_yagmur_00735", "istanbul_gece_01425"]
+#: Gorsel README'de de iki dilli sitede de duruyor.
+TITLE = {"maltepe": "gunduz (day)", "istabul_yagmur": "yagmur (rain)", "istanbul_gece": "gece (night)"}
 
 
-def kareyi_bul(stem: str) -> Path | None:
-    for yer in (ROOT / "data" / "frames",
-                *(ROOT / "data" / "dataset_agnostic" / b / "images"
-                  for b in ("train", "val", "test"))):
-        p = yer / f"{stem}.jpg"
-        if p.is_file():
-            return p
-    return None
+def answers(name: str) -> list[Sign]:
+    """Kareyi gormemis modellerin o karedeki cevaplari, yayimlanan esikle."""
+    return [Sign(tuple(float(r[c]) for c in ("x1", "y1", "x2", "y2")), r["score"],
+                 None if r["said"] == OTHER else r["said"], float(r["chance"]))
+            for r in together(read_csv(ROOT / "results" / "named_detections.csv"))
+            if r["frame"] == name and r["score"] >= CONF]
 
 
-def gizle(frame: np.ndarray, coco, conf: float = 0.25) -> tuple[np.ndarray, int]:
-    """Insan ve araclari bulaniklastirir; kac bolge gizlendigini dondurur."""
+def hide(frame: np.ndarray, coco) -> tuple[np.ndarray, int]:
+    """Insan ve araclari bulaniklastirir, kac bolge kapandigini da verir."""
     out = frame.copy()
-    result = coco.predict(frame, conf=conf, verbose=False)[0]
-    n = 0
-    for box in result.boxes:
-        if int(box.cls[0]) not in GIZLENECEK:
-            continue
-        x1, y1, x2, y2 = (int(v) for v in box.xyxy[0].tolist())
-        # Kenarlardan biraz tasir: kutu sinirinda kalan plaka koseleri
-        # okunabilir kalmasin.
-        pad = 6
+    # Esik dusuk: fazladan kapanan bir bolge zararsiz, acikta kalan plaka degil.
+    boxes = coco.predict(frame, conf=0.10, imgsz=1280, classes=HIDE, device="cpu",
+                         verbose=False)[0].boxes.xyxy.numpy().astype(int)
+    pad = round(frame.shape[1] / 320)
+    for x1, y1, x2, y2 in boxes:
         x1, y1 = max(0, x1 - pad), max(0, y1 - pad)
-        x2 = min(out.shape[1], x2 + pad)
-        y2 = min(out.shape[0], y2 + pad)
-        kesit = out[y1:y2, x1:x2]
-        if kesit.size == 0:
-            continue
-        # Cekirdek bolge boyutuyla olcekleniyor: kucuk bir araca sabit
-        # cekirdek uygulamak yetersiz bulaniklik birakiyor.
-        k = max(9, (min(kesit.shape[:2]) // 2) | 1)
-        out[y1:y2, x1:x2] = cv2.GaussianBlur(kesit, (k, k), 0)
-        n += 1
-    return out, n
+        part = out[y1:y2 + pad, x1:x2 + pad]
+        # Cekirdek kutuyla buyuyor, yoksa yakindaki arac okunur kalirdi.
+        k = max(9, (min(part.shape[:2]) // 2) | 1)
+        out[y1:y2 + pad, x1:x2 + pad] = cv2.GaussianBlur(part, (k, k), 0)
+    return out, len(boxes)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--frames", nargs="*", default=VARSAYILAN)
+    parser.add_argument("--frames", nargs="+", default=FRAMES)
     parser.add_argument("--out", type=Path, default=ROOT / "docs" / "demo.jpg")
-    parser.add_argument("--width", type=int, default=900)
-    parser.add_argument("--conf", type=float, default=0.30)
-    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--width", type=int, default=1200)
     args = parser.parse_args(argv)
 
-    import sys
-    sys.path.insert(0, str(ROOT / "scripts"))
-    from detect_signs import DETECTOR, CLASSIFIER, load_models, process, write_image
     from ultralytics import YOLO
 
-    detector, classifier = load_models(DETECTOR, CLASSIFIER, args.device)
-    coco = YOLO("yolov8n.pt")
-
-    satirlar = []
-    for stem in args.frames:
-        path = kareyi_bul(stem)
-        if path is None:
-            print(f"ATLANDI: {stem} bulunamadi")
-            continue
-        frame = cv2.imread(str(path))
-        if frame is None:
-            print(f"ATLANDI: {stem} okunamadi")
-            continue
-
-        # Once tespit ORIJINAL uzerinde - bulaniklik girdiyi degistirmemeli.
-        _, bulunan = process(frame, detector, classifier, args.conf, 960,
-                             0.50, args.device)
-        gizli, kac = gizle(frame, coco)
-
-        # Kutular bulanik kopyanin uzerine ciziliyor.
-        # Ust uste duran levhalarda (ayni direkte iki tabela) etiketler
-        # cakisiyordu ve ikisi de okunmaz oluyordu. Yerlesim, dolu
-        # dikdortgenleri takip edip bos yer buluyor.
-        dolu: list[tuple[int, int, int, int]] = []
-
-        def cakisiyor(r):
-            return any(not (r[2] < o[0] or r[0] > o[2] or
-                            r[3] < o[1] or r[1] > o[3]) for o in dolu)
-
-        for f in sorted(bulunan, key=lambda f: f["kutu"][1]):
-            x1, y1, x2, y2 = f["kutu"]
-            biliniyor = f["sinif"] is not None
-            renk = (60, 220, 60) if biliniyor else (60, 170, 235)
-            etiket = (f"{f['sinif']} {f['olasilik']:.2f}" if biliniyor
-                      else f"? {f['olasilik']:.2f}")
-            cv2.rectangle(gizli, (x1, y1), (x2, y2), renk, 3)
-
-            (tw, th), _ = cv2.getTextSize(etiket, cv2.FONT_HERSHEY_SIMPLEX, 0.7, 2)
-            for ty in [y1 - 8, y2 + th + 8] + [y2 + th + 8 + k * (th + 8)
-                                               for k in range(1, 5)]:
-                kutu = (x1, ty - th - 4, x1 + tw, ty + 4)
-                if not cakisiyor(kutu) and 0 <= kutu[1] and kutu[3] < gizli.shape[0]:
-                    break
-            dolu.append(kutu)
-            # Yaziyi zeminden ayirmak icin ince koyu bir seritte.
-            cv2.rectangle(gizli, (kutu[0] - 3, kutu[1] - 2),
-                          (kutu[2] + 3, kutu[3]), (18, 18, 18), -1)
-            cv2.putText(gizli, etiket, (x1, ty), cv2.FONT_HERSHEY_SIMPLEX,
-                        0.7, renk, 2, cv2.LINE_AA)
-
-        kaynak = stem.rpartition("_")[0]
-        baslik = f"{BASLIK.get(kaynak, kaynak)}  -  {len(bulunan)} isaret"
-        cv2.rectangle(gizli, (0, 0), (gizli.shape[1], 44), (18, 18, 18), -1)
-        cv2.putText(gizli, baslik, (14, 31), cv2.FONT_HERSHEY_SIMPLEX,
-                    0.85, (235, 235, 235), 2, cv2.LINE_AA)
-
-        olcek = args.width / gizli.shape[1]
-        satirlar.append(cv2.resize(
-            gizli, (args.width, int(gizli.shape[0] * olcek)),
-            interpolation=cv2.INTER_AREA))
-        print(f"{stem:<26} {len(bulunan)} isaret, {kac} bolge gizlendi")
-
-    if not satirlar:
-        raise SystemExit("Hicbir kare islenemedi.")
-
-    write_image(args.out, np.vstack(satirlar))
-    print(f"\nyazildi -> {args.out}")
-    print("Bulaniklik yalnizca bu demoya uygulandi; egitim verisi ham kaldi.")
+    coco, rows = YOLO("yolov8n.pt"), []
+    for name in args.frames:
+        frame = read_image(ROOT / "data" / "frames_native" / f"{name}.jpg")
+        signs = answers(name)
+        hidden, count = hide(frame, coco)
+        shown = draw(hidden, signs)
+        shown = cv2.resize(shown, (args.width, round(shown.shape[0] * args.width / shown.shape[1])),
+                           interpolation=cv2.INTER_AREA)
+        cv2.rectangle(shown, (0, 0), (args.width, 34), DARK, -1)
+        cv2.putText(shown, f"{TITLE[source_of(name)]}  -  {len(signs)} levha (signs)", (12, 24),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (235, 235, 235), 2, cv2.LINE_AA)
+        rows.append(shown)
+        print(f"{name:<24} {len(signs)} levha, {count} bolge gizlendi")
+    write_image(args.out, np.vstack(rows))
+    print(f"-> {args.out}")
     return 0
 
 

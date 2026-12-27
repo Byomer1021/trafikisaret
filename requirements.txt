@@ -1,0 +1,8 @@
+# Olcumlerin yapildigi surumler. Testler icin numpy, opencv ve pytest yeter.
+# torch'un CPU kurulumu: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+numpy==2.5.2
+opencv-python==5.0.0.93
+torch==2.7.1
+torchvision==0.22.1
+ultralytics==8.4.123
+pytest
