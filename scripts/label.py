@@ -261,10 +261,11 @@ class Labeller:
         sart.
         """
         panel = np.full((height, 250, 3), 24, np.uint8)
+        # Liste uzayip ekrana sigmayinca secili sinifla birlikte kayiyor.
+        fits = max(1, (height - 11) // 19)
+        first = max(0, min(self.class_id - fits // 2, len(self.classes) - fits))
         row = 22
-        for i, name in enumerate(self.classes):
-            if row > height - 8:
-                break
+        for i, name in enumerate(self.classes[first:first + fits], first):
             selected = i == self.class_id
             key = KEYS[i] if i < len(KEYS) else " "
             color = (60, 220, 60) if selected else (150, 150, 155)

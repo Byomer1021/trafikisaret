@@ -2,14 +2,20 @@
 # goruntulerde plaka ve yuz var. Etiketler girer, gorseller girmez.
 data/frames/*.jpg
 data/crops/
+data/frames_native/
+data/frames_tracked/
+# Denetim tablolari: numarali kesitler, icinde plaka ve yuz olabilir
+data/audit/
+data/tiles*/
 *.png
 # ...ama ETIKETLER girer: emek onlar, ve gorselsiz de degerliler
 !data/frames/*.txt
 *.mp4
 *.mkv
 
-# Model agirliklari
+# Model agirliklari. Yayimlanan ikisi haric.
 *.pt
+!weights/*.pt
 *.onnx
 runs/
 
@@ -26,9 +32,8 @@ venv/
 .DS_Store
 Thumbs.db
 
-# Turetilmis veri seti: split_dataset.py istendigi an yeniden uretiyor ve
-# icinde ham karelerin KOPYALARI var (plaka/yuz). Depoda durmasi hem gereksiz
-# hem de yukaridaki mahremiyet kuralini arka kapidan deler.
+# v1'in egitim klasorleri. Icinde ham karelerin KOPYALARI var (plaka/yuz).
+# Depoda durmasi yukaridaki mahremiyet kuralini arka kapidan delerdi.
 data/dataset*/
 
 # Model onerileri: preannotate.py ciktisi. Etiket degil, tahmin.

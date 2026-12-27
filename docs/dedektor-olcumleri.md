@@ -1,4 +1,8 @@
-# Dedektör Ölçümleri
+# Dedektör Ölçümleri, ilk sürüm
+
+> **Bu belge ilk sürümden kaldığı gibi duruyor.** O günkü etiketlerde levhaların dörtte biri eksikti, kutular gevşekti ve
+> test karelerindeki bazı levhalar eğitimde de vardı. Buradaki sayılar bugünkülerle karşılaştırılamaz. Çözünürlük, yağmur ve
+> gece, kapasite üzerine varılan sonuçlar da o etiketlere dayanıyor. Güncel ölçümler: [olcumler.md](olcumler.md).
 
 Aşama 1 (sınıf bağımsız işaret dedektörü) üzerinde yapılan ölçümlerin kaydı.
 Buradaki amaç sonucu güzel göstermek değil, **hangi müdahalenin ne kazandırdığını
